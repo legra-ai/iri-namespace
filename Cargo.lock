@@ -119,9 +119,9 @@ dependencies = [
 
 [[package]]
 name = "iri-rfc3987"
-version = "0.3.16"
+version = "0.3.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8c89e1bcc7a8925f499b93302a7e5129b2dcf72d0d9febe41d96eca171a6973a"
+checksum = "7dca6707edf2bde742df3cc281388da7e26247c76df7eca9b6b60b9b0a581bff"
 dependencies = [
  "borrow-or-share",
  "ref-cast",
