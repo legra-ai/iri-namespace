@@ -1,6 +1,6 @@
 //! [`PrefixBinding`] — one declared prefix.
 
-use iri_rfc3987::Iri;
+use iri_rfc3987::IriRef;
 
 use crate::chars::CharClass;
 use crate::name_syntax::NameSyntax;
@@ -23,17 +23,18 @@ pub enum JsonLdPrefixFlag {
 #[derive(Debug, Clone)]
 pub struct PrefixBinding {
     label: PrefixLabel<String>,
-    namespace: Iri<String>,
+    namespace: IriRef<String>,
     json_ld_prefix: JsonLdPrefixFlag,
 }
 
 impl PrefixBinding {
-    /// Bind `label` to `namespace`.
+    /// Bind `label` to `namespace`: an absolute IRI, or (`RDFa`) an IRI
+    /// reference that expanded names resolve against the map's base.
     #[must_use]
-    pub fn new(label: PrefixLabel<String>, namespace: Iri<String>) -> Self {
+    pub fn new(label: PrefixLabel<String>, namespace: impl Into<IriRef<String>>) -> Self {
         Self {
             label,
-            namespace,
+            namespace: namespace.into(),
             json_ld_prefix: JsonLdPrefixFlag::Derived,
         }
     }
@@ -51,9 +52,9 @@ impl PrefixBinding {
         &self.label
     }
 
-    /// The namespace IRI.
+    /// The namespace IRI reference.
     #[must_use]
-    pub fn namespace(&self) -> &Iri<String> {
+    pub fn namespace(&self) -> &IriRef<String> {
         &self.namespace
     }
 

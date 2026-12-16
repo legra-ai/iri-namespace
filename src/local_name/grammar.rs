@@ -36,8 +36,9 @@ pub enum LocalGrammar {
     /// JSON-LD 1.1 compact IRI suffix (§4.4): any non-empty string that
     /// does not start with `//`.
     JsonLdSuffix,
-    /// `RDFa` 1.1 CURIE `reference` (`irelative-ref`, empty allowed). A
-    /// leading `//` is rejected because it is ambiguous with an IRI.
+    /// `RDFa` 1.1 CURIE `reference`: IRI-reference characters, empty
+    /// allowed. Colons are allowed (W3C `RDFa` test 0293 expands
+    /// `ex:column:test`); a leading `//` is rejected as ambiguous.
     CurieReference,
 }
 

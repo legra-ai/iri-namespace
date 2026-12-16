@@ -1,6 +1,6 @@
 //! `RDFa` 1.1 CURIE references (`reference ::= irelative-ref`).
 
-use iri_rfc3987::{Iri, IriRef};
+use iri_rfc3987::IriRef;
 
 use super::{LocalGrammar, LocalNameError};
 
@@ -11,7 +11,7 @@ impl CurieReference {
     const GRAMMAR: LocalGrammar = LocalGrammar::CurieReference;
 
     pub(super) fn validate(lexical: &str) -> Result<(), LocalNameError> {
-        if lexical.starts_with("//") || Iri::parse(lexical).is_ok() {
+        if lexical.starts_with("//") {
             return Err(LocalNameError::AmbiguousWithIri {
                 grammar: Self::GRAMMAR,
             });

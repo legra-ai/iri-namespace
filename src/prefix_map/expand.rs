@@ -8,7 +8,8 @@ use crate::name_syntax::NameSyntax;
 
 impl PrefixMap {
     /// Expand `prefix` + lexical `local` (escapes still present) in
-    /// `syntax`.
+    /// `syntax`. A relative namespace (`RDFa`) is joined first and the
+    /// result resolved against the map's base.
     ///
     /// # Errors
     ///
@@ -23,7 +24,7 @@ impl PrefixMap {
             .local_grammar()
             .ok_or(ExpansionError::NoPrefixedNames { syntax })?;
         let binding = self
-            .get(prefix)
+            .get_in(prefix, syntax)
             .ok_or_else(|| ExpansionError::UnknownPrefix {
                 prefix: prefix.to_owned(),
             })?;
@@ -38,7 +39,10 @@ impl PrefixMap {
         let mut text = String::with_capacity(namespace.len() + suffix.as_str().len());
         text.push_str(namespace);
         text.push_str(suffix.as_str());
-        Iri::parse_owned(text).map_err(|(_, text)| ExpansionError::InvalidIri { text })
+        if binding.namespace().has_scheme() {
+            return Iri::parse_owned(text).map_err(|(_, text)| ExpansionError::InvalidIri { text });
+        }
+        self.resolve(&text)
     }
 
     /// Split `text` at its first `:` and expand it. For

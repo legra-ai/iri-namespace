@@ -32,7 +32,7 @@ fn duplicates_are_rejected_or_reported() {
     assert_eq!(
         turtle.declare(label("ex"), iri("http://other.org/")),
         Ok(Declaration::Replaced {
-            previous: iri("http://example.org/")
+            previous: iri("http://example.org/").into()
         })
     );
     assert!(
