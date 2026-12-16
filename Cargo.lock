@@ -108,7 +108,7 @@ dependencies = [
 
 [[package]]
 name = "iri-namespace"
-version = "0.2.23"
+version = "0.2.24"
 dependencies = [
  "borrow-or-share",
  "iri-rfc3987",
