@@ -28,13 +28,21 @@ impl<'a> QNameSplit<'a> {
             }
             tail_start = at;
         }
-        let tail = &iri[tail_start..];
-        let offset = tail.find(CharClass::is_base_or_underscore)?;
-        let split = tail_start + offset;
+        let split = iri[tail_start..]
+            .char_indices()
+            .map(|(offset, c)| (tail_start + offset, c))
+            .find(|&(at, c)| CharClass::is_base_or_underscore(c) && !Self::inside_percent(iri, at))?
+            .0;
         (split > 0).then(|| Self {
             namespace: &iri[..split],
             local: &iri[split..],
         })
+    }
+
+    /// Whether a split at `at` would cut a `%XX` triplet.
+    fn inside_percent(iri: &str, at: usize) -> bool {
+        let bytes = iri.as_bytes();
+        (at >= 1 && bytes[at - 1] == b'%') || (at >= 2 && bytes[at - 2] == b'%')
     }
 
     /// The namespace part (to be bound with `xmlns:prefix`).

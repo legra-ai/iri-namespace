@@ -120,6 +120,25 @@ impl PrefixMap {
         Ok(Declaration::Replaced { previous })
     }
 
+    /// Remove the binding for `label` (e.g. XML `xmlns=""` or a scope
+    /// ending), returning it. Later bindings keep their relative order.
+    ///
+    /// # Panics
+    ///
+    /// Never: indices stay below the existing `u32` bound.
+    pub fn undeclare(&mut self, label: &str) -> Option<PrefixBinding> {
+        let index = self.by_label.remove(label)? as usize;
+        let removed = self.entries.remove(index);
+        self.trie = NamespaceTrie::default();
+        for (position, binding) in self.entries.iter().enumerate() {
+            let position = BindingIndex::try_from(position).expect("prefix count fits u32");
+            self.trie.insert(binding.namespace().as_str(), position);
+            self.by_label
+                .insert(binding.label().as_str().to_owned(), position);
+        }
+        Some(removed)
+    }
+
     /// Set (or clear) the base IRI used for relative IRIs.
     pub fn set_base(&mut self, base: Option<Iri<String>>) {
         self.base = base.map(BaseIri::new);

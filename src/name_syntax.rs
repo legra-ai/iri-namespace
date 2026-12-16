@@ -137,6 +137,18 @@ impl NameSyntax {
         }
     }
 
+    /// Whether `label` may appear as a prefix when *reading* this
+    /// syntax. Wider than [`Self::accepts_prefix`] for RDF/XML, where the
+    /// default namespace (empty label) qualifies unprefixed element names
+    /// and the reserved `xml` prefix is always bound.
+    #[must_use]
+    pub fn reads_prefix<T: AsRef<str>>(self, label: &PrefixLabel<T>) -> bool {
+        match self {
+            Self::RdfXml => true,
+            other => other.accepts_prefix(label),
+        }
+    }
+
     /// Write `prefix:local` (or `[prefix:local]` for safe CURIEs).
     ///
     /// # Errors
