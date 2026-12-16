@@ -12,7 +12,7 @@ keywords = ["iri", "namespace", "prefix", "curie", "rdf"]
 categories = ["data-structures", "parser-implementations"]
 publish = true
 build = "build.rs"
-include = ["src/**", "tests/**", "build.rs", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
+include = ["src/**", "tests/**", "benches/**", "build.rs", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
 
 [lib]
 doctest = true
@@ -34,3 +34,7 @@ missing_docs = "deny"
 [lints.clippy]
 all = "warn"
 pedantic = "warn"
+
+[[bench]]
+name = "abbreviate"
+harness = false

@@ -105,12 +105,54 @@ global mutable state.
 IRI in angle brackets because those line syntaxes do not support prefix
 declarations.
 
+## Prefix maps and per-syntax prefixed names
+
+`PrefixMap` is the one home for prefix logic across RDF and OWL syntaxes:
+an ordered, typed map from `PrefixLabel` (empty or `NCName`) to namespace
+IRI, with typed duplicate handling (`RedeclarationPolicy::Reject` or
+`Replace`, reported as `Declaration`), expansion of prefixed names, and
+abbreviation of IRIs for a chosen `NameSyntax`.
+
+```rust
+use iri_namespace::{NameSyntax, PrefixLabel, PrefixMap, RedeclarationPolicy};
+use iri_rfc3987::Iri;
+
+let mut map = PrefixMap::new(RedeclarationPolicy::Reject);
+map.declare(
+    PrefixLabel::try_new("ex".to_owned())?,
+    Iri::parse_owned("http://example.org/".to_owned()).map_err(|(e, _)| e)?,
+)?;
+let iri = Iri::parse("http://example.org/a/b")?;
+assert_eq!(map.abbreviate(&iri, NameSyntax::Turtle).render(NameSyntax::Turtle), "ex:a\\/b");
+assert_eq!(
+    map.abbreviate(&iri, NameSyntax::OwlManchester).render(NameSyntax::OwlManchester),
+    "<http://example.org/a/b>",
+);
+assert_eq!(map.expand_prefixed_name("ex:a\\/b", NameSyntax::Turtle)?.as_str(), "http://example.org/a/b");
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+| `NameSyntax` | Local-name grammar (`LocalGrammar`) | Notes |
+| --- | --- | --- |
+| `Turtle`, `TriG`, `Sparql` | `PnLocal`: SPARQL 1.1 `PN_LOCAL` with `PLX` | `\` escapes removed on expansion; `%XX` kept verbatim |
+| `OwlFunctional`, `OwlManchester`, `OwlXml` | `PnLocalSparql10`: SPARQL 1.0 `PN_LOCAL` | OWL 2 references SPARQL 1.0 `PNAME_LN`: no escapes, never empty |
+| `RdfXml` | `NcName` | no escapes; `QNameSplit` finds an element-name split, or reports that none exists |
+| `JsonLd` | `JsonLdSuffix` | `@prefix` flag / gen-delim rule (§4.4); shortest compact IRI wins |
+| `Rdfa`, `RdfaSafeCurie` | `CurieReference` (`irelative-ref`) | safe CURIEs render as `[p:l]` |
+| `NTriples`, `NQuads` | none | always full IRIs |
+
+Abbreviation walks a byte trie of the declared namespaces, so its cost per
+IRI is O(IRI length), independent of the number of prefixes
+(`cargo bench --bench abbreviate`). It returns an `Abbreviation`:
+`Prefixed`, `Relative` (against the map's base IRI, where the syntax allows
+relative IRIs), or `Full` with a typed `FullIriReason`. The map does no I/O
+and holds no global state, so streaming readers and writers each own one.
+
 ## Scope
 
 This crate validates and formats namespace values. It does not provide:
 
 - RDF, RDFS, OWL, XSD, or application-specific namespace constants;
-- a namespace registry or prefix-resolution environment;
 - RDF parsing, serialization, storage, or network I/O;
 - vocabulary semantics beyond the namespace role carried by `NamespaceKind`.
 
