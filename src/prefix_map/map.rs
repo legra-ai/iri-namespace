@@ -2,12 +2,13 @@
 
 use std::collections::HashMap;
 
-use iri_rfc3987::Iri;
+use iri_rfc3987::{Iri, IriRef};
 
 use super::base::BaseIri;
 use super::binding::PrefixBinding;
 use super::error::PrefixMapError;
 use super::trie::{BindingIndex, NamespaceTrie};
+use crate::name_syntax::NameSyntax;
 use crate::prefix_label::PrefixLabel;
 
 /// What happens when a label is declared a second time with a different
@@ -34,7 +35,7 @@ pub enum Declaration {
     /// The label was rebound; carries the previous namespace.
     Replaced {
         /// The namespace the label was bound to before.
-        previous: Iri<String>,
+        previous: IriRef<String>,
     },
 }
 
@@ -74,7 +75,7 @@ impl PrefixMap {
     pub fn declare(
         &mut self,
         label: PrefixLabel<String>,
-        namespace: Iri<String>,
+        namespace: impl Into<IriRef<String>>,
     ) -> Result<Declaration, PrefixMapError> {
         self.declare_binding(PrefixBinding::new(label, namespace))
     }
@@ -136,6 +137,19 @@ impl PrefixMap {
         self.by_label
             .get(label)
             .map(|&index| &self.entries[index as usize])
+    }
+
+    /// The binding for `label` under `syntax`'s matching rule: `RDFa`
+    /// prefixes are case-insensitive (declare them lower-cased, as `RDFa`
+    /// processors do); every other syntax matches exactly.
+    #[must_use]
+    pub fn get_in(&self, label: &str, syntax: NameSyntax) -> Option<&PrefixBinding> {
+        if matches!(syntax, NameSyntax::Rdfa | NameSyntax::RdfaSafeCurie)
+            && label.chars().any(char::is_uppercase)
+        {
+            return self.get(&label.to_lowercase());
+        }
+        self.get(label)
     }
 
     /// Bindings in declaration order.
