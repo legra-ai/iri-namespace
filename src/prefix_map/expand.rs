@@ -28,7 +28,7 @@ impl PrefixMap {
             .ok_or_else(|| ExpansionError::UnknownPrefix {
                 prefix: prefix.to_owned(),
             })?;
-        if !binding.is_usable_in(syntax) {
+        if !binding.is_readable_in(syntax) {
             return Err(ExpansionError::PrefixNotUsable {
                 prefix: prefix.to_owned(),
                 syntax,

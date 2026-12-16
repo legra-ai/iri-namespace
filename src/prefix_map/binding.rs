@@ -71,6 +71,14 @@ impl PrefixBinding {
             && (syntax != NameSyntax::JsonLd || self.is_json_ld_prefix())
     }
 
+    /// Whether this binding may be used when expanding names read in
+    /// `syntax` (see [`NameSyntax::reads_prefix`]).
+    #[must_use]
+    pub fn is_readable_in(&self, syntax: NameSyntax) -> bool {
+        syntax.reads_prefix(&self.label)
+            && (syntax != NameSyntax::JsonLd || self.is_json_ld_prefix())
+    }
+
     fn is_json_ld_prefix(&self) -> bool {
         match self.json_ld_prefix {
             JsonLdPrefixFlag::Enabled => true,

@@ -1,6 +1,8 @@
 //! Syntaxes for [`PrefixedNamespace`](crate::PrefixedNamespace)
 //! declaration and CURIE rendering.
 
+use core::fmt::Write as _;
+
 /// Concrete-syntax flavour for a prefix-declaration block.
 ///
 /// Used by
@@ -91,8 +93,48 @@ impl PrefixSyntax {
         match self {
             Self::Sparql => format!("PREFIX {prefix}: <{iri}>"),
             Self::Turtle | Self::TriG => format!("@prefix {prefix}: <{iri}> ."),
-            Self::JsonLd => format!("\"{prefix}\": \"{iri}\""),
-            Self::RdfXml => format!("xmlns:{prefix}=\"{iri}\""),
+            Self::JsonLd => format!("\"{prefix}\": \"{}\"", Self::json_escape(iri)),
+            Self::RdfXml if prefix.is_empty() => format!("xmlns=\"{}\"", Self::xml_escape(iri)),
+            Self::RdfXml => format!("xmlns:{prefix}=\"{}\"", Self::xml_escape(iri)),
         }
+    }
+
+    /// Escape an attribute value (`&`, `<`, `"`).
+    fn xml_escape(text: &str) -> std::borrow::Cow<'_, str> {
+        if !text.contains(['&', '<', '"']) {
+            return std::borrow::Cow::Borrowed(text);
+        }
+        let mut out = String::with_capacity(text.len() + 8);
+        for c in text.chars() {
+            match c {
+                '&' => out.push_str("&amp;"),
+                '<' => out.push_str("&lt;"),
+                '"' => out.push_str("&quot;"),
+                other => out.push(other),
+            }
+        }
+        std::borrow::Cow::Owned(out)
+    }
+
+    /// Escape a JSON string body (`"`, `\\`, control characters).
+    fn json_escape(text: &str) -> std::borrow::Cow<'_, str> {
+        if !text
+            .chars()
+            .any(|c| c == '"' || c == '\\' || c.is_control())
+        {
+            return std::borrow::Cow::Borrowed(text);
+        }
+        let mut out = String::with_capacity(text.len() + 8);
+        for c in text.chars() {
+            match c {
+                '"' => out.push_str("\\\""),
+                '\\' => out.push_str("\\\\"),
+                c if c.is_control() => {
+                    let _ = write!(out, "\\u{:04x}", u32::from(c));
+                }
+                other => out.push(other),
+            }
+        }
+        std::borrow::Cow::Owned(out)
     }
 }

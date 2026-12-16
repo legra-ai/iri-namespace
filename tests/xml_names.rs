@@ -63,3 +63,57 @@ fn qname_split() {
     assert_eq!(QNameSplit::of("http://example.org/"), None);
     assert_eq!(QNameSplit::of("abc"), None, "namespace must be non-empty");
 }
+
+#[test]
+fn rdf_xml_reading_gaps() {
+    let mut m = map(&[
+        ("", "http://default.example/"),
+        ("xml", "http://www.w3.org/XML/1998/namespace"),
+    ]);
+    let x = NameSyntax::RdfXml;
+    assert_eq!(
+        m.expand("", "a", x).unwrap().as_str(),
+        "http://default.example/a"
+    );
+    assert_eq!(
+        m.expand("xml", "lang", x).unwrap().as_str(),
+        "http://www.w3.org/XML/1998/namespacelang"
+    );
+    assert!(
+        !m.abbreviate(&iri("http://default.example/a"), x)
+            .is_prefixed(),
+        "writing never uses the default"
+    );
+    assert!(m.undeclare("").is_some());
+    assert!(m.expand("", "a", x).is_err());
+    assert_eq!(m.len(), 1);
+    assert_eq!(
+        m.expand("xml", "base", x).unwrap().as_str(),
+        "http://www.w3.org/XML/1998/namespacebase"
+    );
+}
+
+#[test]
+fn qname_split_never_cuts_percent_triplets() {
+    let s = QNameSplit::of("http://example.org/%C3%A9name").unwrap();
+    assert_eq!(s.namespace(), "http://example.org/%C3%A9");
+    assert_eq!(s.local(), "name");
+    assert_eq!(QNameSplit::of("http://example.org/%AB"), None);
+}
+
+#[test]
+fn declarations_are_escaped() {
+    use iri_namespace::PrefixSyntax;
+    assert_eq!(
+        PrefixSyntax::RdfXml.format_declaration("p", "http://x/?a=1&b"),
+        "xmlns:p=\"http://x/?a=1&amp;b\""
+    );
+    assert_eq!(
+        PrefixSyntax::RdfXml.format_declaration("", "http://x/"),
+        "xmlns=\"http://x/\""
+    );
+    assert_eq!(
+        PrefixSyntax::JsonLd.format_declaration("p", "http://x/\"q"),
+        "\"p\": \"http://x/\\\"q\""
+    );
+}
