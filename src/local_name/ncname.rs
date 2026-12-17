@@ -3,7 +3,7 @@
 use super::{LocalGrammar, LocalNameError};
 use crate::ascii_class::AsciiClass;
 use crate::chars::CharClass;
-use crate::name_word::DottedRun;
+use crate::name_block::DottedRun;
 
 /// The XML Namespaces `NCName` production.
 pub(super) struct NcNameLocal;

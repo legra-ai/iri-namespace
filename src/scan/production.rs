@@ -3,7 +3,7 @@
 use super::unit::Unit;
 use crate::ascii_class::AsciiClass;
 use crate::chars::CharClass;
-use crate::name_word::DottedRun;
+use crate::name_block::DottedRun;
 
 /// A name production that a lexer scans from a byte window.
 ///
