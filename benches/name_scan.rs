@@ -6,7 +6,7 @@
 
 use std::hint::black_box;
 
-use criterion::{Criterion, Throughput, criterion_group, criterion_main};
+use criterion::{Criterion, Throughput};
 use iri_namespace::NameProduction;
 
 /// `(case, production, token)`: each token is scanned in a window that
@@ -46,5 +46,22 @@ fn scan(criterion: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, scan);
-criterion_main!(benches);
+/// Under `cargo bench` (which passes `--bench`) run criterion; under
+/// `cargo test --all-targets -- --test-threads=1`, whose arguments
+/// criterion rejects, check every case once.
+fn main() {
+    if std::env::args().any(|argument| argument == "--bench") {
+        let mut criterion = Criterion::default().configure_from_args();
+        scan(&mut criterion);
+        criterion.final_summary();
+    } else {
+        for (case, production, token) in CASES {
+            let window = format!("{token} ;\n");
+            assert_eq!(
+                production.scan(window.as_bytes()).length(),
+                token.len(),
+                "{case}"
+            );
+        }
+    }
+}
