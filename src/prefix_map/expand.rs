@@ -35,13 +35,18 @@ impl PrefixMap {
             });
         }
         let suffix = grammar.unescape(local)?;
+        if let Some(namespace) = binding.namespace().as_iri() {
+            // Only the namespace's last component is validated again.
+            return namespace.with_suffix(suffix.as_str()).map_err(|_| {
+                ExpansionError::InvalidIri {
+                    text: format!("{}{}", namespace.as_str(), suffix.as_str()),
+                }
+            });
+        }
         let namespace = binding.namespace().as_str();
         let mut text = String::with_capacity(namespace.len() + suffix.as_str().len());
         text.push_str(namespace);
         text.push_str(suffix.as_str());
-        if binding.namespace().has_scheme() {
-            return Iri::parse_owned(text).map_err(|(_, text)| ExpansionError::InvalidIri { text });
-        }
         self.resolve(&text)
     }
 
