@@ -7,7 +7,7 @@
 use crate::ascii_class::AsciiClass;
 
 /// Character-class predicates for the W3C name productions. ASCII
-/// characters are answered from [`AsciiClass`]'s byte table; only other
+/// characters are answered from a byte table; only other
 /// characters reach the Unicode range checks.
 pub struct CharClass;
 

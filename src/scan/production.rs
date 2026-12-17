@@ -33,7 +33,8 @@ pub struct NameScan {
 
 impl NameScan {
     /// Byte length of the longest window prefix that is a complete name.
-    /// Trailing `.` characters are never part of it.
+    /// Trailing `.` characters are never part of it. Those bytes are whole
+    /// UTF-8 scalars.
     #[must_use]
     pub const fn length(self) -> usize {
         self.length
