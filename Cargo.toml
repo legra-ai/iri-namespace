@@ -26,7 +26,12 @@ serde = { version = "1", features = ["derive"] }
 rhusky = "2.0.20"
 
 [dev-dependencies]
+curie = "0.1.4"
+prefixmap = "0.3.49"
+rudof_iri = "0.3.49"
 serde_json = "1"
+sophia_api = "0.10.0"
+sophia_iri = "0.10.0"
 
 [lints.rust]
 missing_docs = "deny"
@@ -37,4 +42,9 @@ pedantic = "warn"
 
 [[bench]]
 name = "abbreviate"
+harness = false
+
+[[bench]]
+name = "comparison"
+path = "benches/comparison/main.rs"
 harness = false
