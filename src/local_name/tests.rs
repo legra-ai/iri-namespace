@@ -94,4 +94,14 @@ proptest! {
     fn mixed_unicode_names_agree(text in "[a-z0-9_.\u{B7}\u{C0}-\u{2FF}\u{300}-\u{36F}\u{203F}\u{10000}-]{0,16}") {
         Pair::assert_all_agree(&text);
     }
+
+    #[test]
+    fn long_name_runs_with_one_stop_agree(
+        head in "[A-Za-z0-9_-]{0,40}",
+        stop in "[ -~]",
+        tail in "[A-Za-z0-9_.-]{0,20}",
+    ) {
+        Pair::assert_all_agree(&format!("{head}{stop}{tail}"));
+        Pair::assert_all_agree(&format!("a{head}.{tail}{stop}"));
+    }
 }
