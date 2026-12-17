@@ -5,8 +5,9 @@
 //! ```
 
 use super::{LocalGrammar, LocalNameError};
-use crate::ascii_class::AsciiClass;
+#[cfg(test)]
 use crate::chars::CharClass;
+use crate::scan::NameProduction;
 
 /// The SPARQL 1.0 `PN_LOCAL` production.
 pub(super) struct PnLocal10;
@@ -15,37 +16,11 @@ impl PnLocal10 {
     const GRAMMAR: LocalGrammar = LocalGrammar::PnLocalSparql10;
 
     pub(super) fn validate(lexical: &str) -> Result<(), LocalNameError> {
-        if lexical.is_ascii() {
-            Self::validate_ascii(lexical.as_bytes())
-        } else {
-            Self::validate_unicode(lexical)
-        }
-    }
-
-    /// The byte-table path for an all-ASCII local name; the same verdict as
-    /// [`Self::validate_unicode`].
-    fn validate_ascii(bytes: &[u8]) -> Result<(), LocalNameError> {
-        let Some((&first, rest)) = bytes.split_first() else {
-            return Err(LocalNameError::Empty {
-                grammar: Self::GRAMMAR,
-            });
-        };
-        let class = AsciiClass::of(first);
-        if !(class.is_start() || class.is_digit()) {
-            return Err(Self::invalid(0, char::from(first)));
-        }
-        for (at, &byte) in rest.iter().enumerate() {
-            if byte != b'.' && !AsciiClass::of(byte).is_name() {
-                return Err(Self::invalid(at + 1, char::from(byte)));
-            }
-        }
-        match bytes.last() {
-            Some(b'.') => Err(Self::invalid(bytes.len() - 1, '.')),
-            _ => Ok(()),
-        }
+        LocalNameError::from_scan(Self::GRAMMAR, lexical, NameProduction::PnLocalSparql10)
     }
 
     /// The reference check, one Unicode character at a time.
+    #[cfg(test)]
     pub(super) fn validate_unicode(lexical: &str) -> Result<(), LocalNameError> {
         let mut last = None;
         for (at, c) in lexical.char_indices() {
@@ -68,6 +43,7 @@ impl PnLocal10 {
         }
     }
 
+    #[cfg(test)]
     fn invalid(position: usize, character: char) -> LocalNameError {
         LocalNameError::InvalidCharacter {
             grammar: Self::GRAMMAR,

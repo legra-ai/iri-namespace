@@ -6,6 +6,7 @@ mod json_ld;
 mod ncname;
 mod pn_local;
 mod rdfa;
+mod scanned;
 mod sparql10;
 mod value;
 

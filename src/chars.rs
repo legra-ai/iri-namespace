@@ -1,4 +1,4 @@
-//! Character classes shared by the W3C name grammars.
+//! [`CharClass`] — character classes shared by the W3C name grammars.
 //!
 //! Turtle/SPARQL `PN_CHARS_BASE` and XML `NameStartChar` (minus `:` and
 //! `_`) are the same set of code-point ranges, so both grammars share
@@ -7,13 +7,14 @@
 use crate::ascii_class::AsciiClass;
 
 /// Character-class predicates for the W3C name productions. ASCII
-/// characters are answered from [`AsciiClass`]'s byte table; only other
+/// characters are answered from a byte table; only other
 /// characters reach the Unicode range checks.
-pub(crate) struct CharClass;
+pub struct CharClass;
 
 impl CharClass {
     /// `PN_CHARS_BASE` (Turtle, SPARQL) = XML `NameStartChar` minus `:`/`_`.
-    pub(crate) fn is_base(c: char) -> bool {
+    #[must_use]
+    pub fn is_base(c: char) -> bool {
         matches!(c,
             'A'..='Z'
             | 'a'..='z'
@@ -32,7 +33,8 @@ impl CharClass {
     }
 
     /// `PN_CHARS_U` = `PN_CHARS_BASE | '_'`; also XML `NCName` start.
-    pub(crate) fn is_base_or_underscore(c: char) -> bool {
+    #[must_use]
+    pub fn is_base_or_underscore(c: char) -> bool {
         if let Some(class) = AsciiClass::of_char(c) {
             return class.is_start();
         }
@@ -40,7 +42,8 @@ impl CharClass {
     }
 
     /// `PN_CHARS` = XML `NameChar` minus `:` and `.`.
-    pub(crate) fn is_name_char(c: char) -> bool {
+    #[must_use]
+    pub fn is_name_char(c: char) -> bool {
         if let Some(class) = AsciiClass::of_char(c) {
             return class.is_name();
         }
@@ -55,7 +58,8 @@ impl CharClass {
     }
 
     /// The characters `PN_LOCAL_ESC` allows behind a backslash.
-    pub(crate) fn is_local_escapable(c: char) -> bool {
+    #[must_use]
+    pub fn is_local_escapable(c: char) -> bool {
         matches!(
             c,
             '_' | '~'
