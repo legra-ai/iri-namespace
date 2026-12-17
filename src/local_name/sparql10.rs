@@ -16,7 +16,11 @@ impl PnLocal10 {
     const GRAMMAR: LocalGrammar = LocalGrammar::PnLocalSparql10;
 
     pub(super) fn validate(lexical: &str) -> Result<(), LocalNameError> {
-        LocalNameError::from_scan(Self::GRAMMAR, lexical, NameProduction::PnLocalSparql10)
+        let production = NameProduction::PnLocalSparql10;
+        if lexical.is_ascii() && production.accepts_ascii_text(lexical.as_bytes()) == Some(true) {
+            return Ok(());
+        }
+        LocalNameError::from_scan(Self::GRAMMAR, lexical, production)
     }
 
     /// The reference check, one Unicode character at a time.

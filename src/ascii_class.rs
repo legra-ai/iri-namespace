@@ -14,11 +14,11 @@ impl AsciiClass {
     /// `0-9`.
     const DIGIT: u8 = 1 << 2;
 
-    /// The classes of every ASCII byte.
-    const TABLE: [Self; 128] = Self::table();
+    /// The classes of every byte; non-ASCII bytes have none.
+    const TABLE: [Self; 256] = Self::table();
 
-    const fn table() -> [Self; 128] {
-        let mut table = [Self(0); 128];
+    const fn table() -> [Self; 256] {
+        let mut table = [Self(0); 256];
         let mut byte: u8 = 0;
         while byte < 128 {
             table[byte as usize] = Self::classify(byte);
@@ -36,10 +36,10 @@ impl AsciiClass {
         })
     }
 
-    /// The classes of `byte`, which must be ASCII.
+    /// The classes of `byte`; none for a non-ASCII byte.
     #[inline]
     pub(crate) const fn of(byte: u8) -> Self {
-        Self::TABLE[(byte & 0x7f) as usize]
+        Self::TABLE[byte as usize]
     }
 
     /// The classes of `c` when it is ASCII.

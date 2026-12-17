@@ -75,3 +75,26 @@ proptest! {
         }
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn scanned_text_is_the_scanned_bytes(bytes in proptest::collection::vec(proptest::num::u8::ANY, 0..24)) {
+        for production in [NameProduction::PnPrefix, NameProduction::PnLocal, NameProduction::PnLocalSparql10] {
+            let (scan, text) = production.scan_text(&bytes);
+            proptest::prop_assert_eq!(text.as_bytes(), &bytes[..scan.length()]);
+            proptest::prop_assert!(core::str::from_utf8(text.as_bytes()).is_ok());
+        }
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn scanned_text_of_unicode_text(text in "\\PC{0,12}", cut in 0_usize..48) {
+        let bytes = text.as_bytes();
+        let window = &bytes[..cut.min(bytes.len())];
+        for production in [NameProduction::PnPrefix, NameProduction::PnLocal, NameProduction::PnLocalSparql10] {
+            let (scan, name) = production.scan_text(window);
+            proptest::prop_assert_eq!(name.as_bytes(), &window[..scan.length()]);
+        }
+    }
+}
