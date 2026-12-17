@@ -4,7 +4,11 @@
 //! `_`) are the same set of code-point ranges, so both grammars share
 //! [`CharClass::is_base`].
 
-/// Character-class predicates for the W3C name productions.
+use crate::ascii_class::AsciiClass;
+
+/// Character-class predicates for the W3C name productions. ASCII
+/// characters are answered from [`AsciiClass`]'s byte table; only other
+/// characters reach the Unicode range checks.
 pub(crate) struct CharClass;
 
 impl CharClass {
@@ -29,12 +33,18 @@ impl CharClass {
 
     /// `PN_CHARS_U` = `PN_CHARS_BASE | '_'`; also XML `NCName` start.
     pub(crate) fn is_base_or_underscore(c: char) -> bool {
-        c == '_' || Self::is_base(c)
+        if let Some(class) = AsciiClass::of_char(c) {
+            return class.is_start();
+        }
+        Self::is_base(c)
     }
 
     /// `PN_CHARS` = XML `NameChar` minus `:` and `.`.
     pub(crate) fn is_name_char(c: char) -> bool {
-        Self::is_base_or_underscore(c)
+        if let Some(class) = AsciiClass::of_char(c) {
+            return class.is_name();
+        }
+        Self::is_base(c)
             || matches!(c,
                 '-' | '0'..='9' | '\u{B7}' | '\u{300}'..='\u{36F}' | '\u{203F}'..='\u{2040}')
     }

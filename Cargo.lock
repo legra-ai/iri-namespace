@@ -581,6 +581,7 @@ dependencies = [
  "curie",
  "iri-rfc3987",
  "prefixmap",
+ "proptest",
  "rhusky",
  "rudof_iri",
  "rustc-hash",
