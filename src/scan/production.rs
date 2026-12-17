@@ -63,15 +63,43 @@ impl NameScan {
     }
 }
 
+impl NameScan {
+    /// A scan that stopped at `stop` on a byte that cannot continue the
+    /// name.
+    #[inline]
+    const fn stopped(length: usize, stop: usize) -> Self {
+        Self {
+            length,
+            stop,
+            open: false,
+        }
+    }
+}
+
 impl NameProduction {
     /// Scan `window` from its first byte.
     #[must_use]
+    #[inline]
     pub fn scan(self, window: &[u8]) -> NameScan {
         let mut at = 0;
         let mut length = 0;
+        if let Some(&byte) = window.first()
+            && self.is_plain_ascii(byte)
+        {
+            if !self.accepts_ascii(byte, true) {
+                return NameScan::stopped(0, 0);
+            }
+            (at, length) = (1, 1);
+        }
         loop {
             if at > 0 {
                 (at, length) = Self::ascii_tail(window, at, length);
+                if let Some(&byte) = window.get(at)
+                    && self.is_plain_ascii(byte)
+                {
+                    // Neither a name character nor `.`: the name ends.
+                    return NameScan::stopped(length, at);
+                }
             }
             let (stop, open) = match Unit::read(self, window, at) {
                 Unit::Name(width) => {
@@ -90,12 +118,56 @@ impl NameProduction {
         }
     }
 
+    /// [`Self::scan`] `window`, with the name's text: the first
+    /// [`NameScan::length`] bytes, which the scan read as whole UTF-8
+    /// scalars, so they are not checked again.
+    #[must_use]
+    #[inline]
+    pub fn scan_text(self, window: &[u8]) -> (NameScan, &str) {
+        let scan = self.scan(window);
+        let name = &window[..scan.length];
+        debug_assert!(core::str::from_utf8(name).is_ok());
+        // SAFETY: `scan` accepts a byte only as an ASCII name byte, a `.`,
+        // a `PLX` byte, or part of a scalar that `Unit::scalar` decoded with
+        // `str::from_utf8`, and `length` ends after an accepted unit, so
+        // `name` is whole UTF-8 scalars.
+        let text = unsafe { core::str::from_utf8_unchecked(name) };
+        (scan, text)
+    }
+
+    /// Whether all of `text`, which is ASCII, is this production, by the
+    /// same ASCII classes as [`Self::scan`] without its per-unit dispatch.
+    /// `None` for a production with `PLX` escapes, whose bytes need that
+    /// dispatch.
+    #[inline]
+    pub(crate) fn accepts_ascii_text(self, text: &[u8]) -> Option<bool> {
+        if self.has_plx() {
+            return None;
+        }
+        let (&first, rest) = text.split_first()?;
+        Some(
+            self.accepts_ascii(first, true)
+                && rest
+                    .iter()
+                    .all(|&byte| byte == b'.' || AsciiClass::of(byte).is_name())
+                && rest.last() != Some(&b'.'),
+        )
+    }
+
+    /// Whether `byte` is ASCII and decided by [`Self::accepts_ascii`]
+    /// alone: not `.`, and not a `PLX` byte where escapes are allowed.
+    #[inline]
+    const fn is_plain_ascii(self, byte: u8) -> bool {
+        byte.is_ascii() && byte != b'.' && !(self.has_plx() && matches!(byte, b':' | b'%' | b'\\'))
+    }
+
     /// Consume a run of ASCII name characters and dots after the head,
-    /// the common case, without the per-unit dispatch.
+    /// the common case, without the per-unit dispatch. Dots are not part
+    /// of the name's `length` until a name character follows them.
     #[inline]
     fn ascii_tail(window: &[u8], mut at: usize, mut length: usize) -> (usize, usize) {
         while let Some(&byte) = window.get(at) {
-            if byte.is_ascii() && AsciiClass::of(byte).is_name() {
+            if AsciiClass::of(byte).is_name() {
                 at += 1;
                 length = at;
             } else if byte == b'.' {
@@ -118,6 +190,7 @@ impl NameProduction {
 
     /// Whether the ASCII byte (not `.`, `:`, `%` or `\`) is a name
     /// character here.
+    #[inline]
     pub(super) fn accepts_ascii(self, byte: u8, first: bool) -> bool {
         let class = AsciiClass::of(byte);
         match (self, first) {
