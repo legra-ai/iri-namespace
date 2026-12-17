@@ -7,8 +7,9 @@ mod base;
 mod binding;
 mod error;
 mod expand;
+mod label_index;
 mod map;
-mod trie;
+mod namespace_index;
 
 pub use abbreviation::{Abbreviation, FullIriReason};
 pub use base::BaseIri;

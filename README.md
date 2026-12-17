@@ -141,8 +141,10 @@ assert_eq!(map.expand_prefixed_name("ex:a\\/b", NameSyntax::Turtle)?.as_str(), "
 | `Rdfa`, `RdfaSafeCurie` | `CurieReference` (`irelative-ref`) | safe CURIEs render as `[p:l]` |
 | `NTriples`, `NQuads` | none | always full IRIs |
 
-Abbreviation walks a byte trie of the declared namespaces, so its cost per
-IRI is O(IRI length), independent of the number of prefixes
+Abbreviation binary-searches the declared namespaces, kept as binding
+indices sorted by namespace over the bindings' own text (four bytes per
+prefix; labels sit in an `FxHash` table of the same width), and climbs to
+shorter matches by searching again for the common prefix
 (`cargo bench --bench abbreviate`). It returns an `Abbreviation`:
 `Prefixed`, `Relative` (against the map's base IRI, where the syntax allows
 relative IRIs), or `Full` with a typed `FullIriReason`. The map does no I/O

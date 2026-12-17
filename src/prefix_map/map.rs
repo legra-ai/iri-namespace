@@ -1,13 +1,12 @@
 //! [`PrefixMap`] storage and declaration.
 
-use std::collections::HashMap;
-
 use iri_rfc3987::{Iri, IriRef};
 
 use super::base::BaseIri;
 use super::binding::PrefixBinding;
 use super::error::PrefixMapError;
-use super::trie::{BindingIndex, NamespaceTrie};
+use super::label_index::LabelIndex;
+use super::namespace_index::{BindingIndex, NamespaceIndex, Namespaces};
 use crate::name_syntax::NameSyntax;
 use crate::prefix_label::PrefixLabel;
 
@@ -43,15 +42,16 @@ pub enum Declaration {
 ///
 /// Pure data with no I/O and no global state, so a streaming reader or
 /// writer owns one per document and updates it as declarations arrive.
-/// Abbreviation walks a byte trie, so its cost per IRI is O(IRI length)
-/// regardless of how many prefixes are declared.
+/// Both indexes are sorted arrays of binding indices over the entries'
+/// own text (eight bytes per binding for namespaces, four for labels), so
+/// abbreviation costs one binary search plus a short walk up the matching
+/// namespace's prefix chain.
 #[derive(Debug, Clone, Default)]
 pub struct PrefixMap {
     // bounded: one entry per declared prefix label.
     pub(super) entries: Vec<PrefixBinding>,
-    // bounded: one entry per declared prefix label.
-    by_label: HashMap<String, BindingIndex>,
-    pub(super) trie: NamespaceTrie,
+    labels: LabelIndex,
+    pub(super) namespaces: NamespaceIndex,
     pub(super) base: Option<BaseIri>,
     policy: RedeclarationPolicy,
 }
@@ -94,12 +94,11 @@ impl PrefixMap {
         &mut self,
         binding: PrefixBinding,
     ) -> Result<Declaration, PrefixMapError> {
-        let Some(&index) = self.by_label.get(binding.label().as_str()) else {
+        let Some(index) = self.labels.get(&self.entries, binding.label().as_str()) else {
             let index = BindingIndex::try_from(self.entries.len()).expect("prefix count fits u32");
-            self.trie.insert(binding.namespace().as_str(), index);
-            self.by_label
-                .insert(binding.label().as_str().to_owned(), index);
             self.entries.push(binding);
+            self.labels.insert(&self.entries, index);
+            self.namespaces.insert(Namespaces(&self.entries), index);
             return Ok(Declaration::Added);
         };
         let slot = &mut self.entries[index as usize];
@@ -114,28 +113,18 @@ impl PrefixMap {
                 attempted: binding.namespace().as_str().to_owned(),
             });
         }
-        self.trie.remove(slot.namespace().as_str(), index);
-        self.trie.insert(binding.namespace().as_str(), index);
         let previous = core::mem::replace(slot, binding).namespace().clone();
+        self.namespaces = NamespaceIndex::rebuild(&self.entries);
         Ok(Declaration::Replaced { previous })
     }
 
     /// Remove the binding for `label` (e.g. XML `xmlns=""` or a scope
     /// ending), returning it. Later bindings keep their relative order.
-    ///
-    /// # Panics
-    ///
-    /// Never: indices stay below the existing `u32` bound.
     pub fn undeclare(&mut self, label: &str) -> Option<PrefixBinding> {
-        let index = self.by_label.remove(label)? as usize;
+        let index = self.labels.get(&self.entries, label)? as usize;
         let removed = self.entries.remove(index);
-        self.trie = NamespaceTrie::default();
-        for (position, binding) in self.entries.iter().enumerate() {
-            let position = BindingIndex::try_from(position).expect("prefix count fits u32");
-            self.trie.insert(binding.namespace().as_str(), position);
-            self.by_label
-                .insert(binding.label().as_str().to_owned(), position);
-        }
+        self.labels = LabelIndex::rebuild(&self.entries);
+        self.namespaces = NamespaceIndex::rebuild(&self.entries);
         Some(removed)
     }
 
@@ -153,9 +142,9 @@ impl PrefixMap {
     /// The binding for `label`.
     #[must_use]
     pub fn get(&self, label: &str) -> Option<&PrefixBinding> {
-        self.by_label
-            .get(label)
-            .map(|&index| &self.entries[index as usize])
+        self.labels
+            .get(&self.entries, label)
+            .map(|index| &self.entries[index as usize])
     }
 
     /// The binding for `label` under `syntax`'s matching rule: `RDFa`
