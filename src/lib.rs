@@ -6,7 +6,6 @@ mod chars;
 mod error;
 mod kind;
 mod local_name;
-mod name_block;
 mod name_syntax;
 mod namespace;
 mod prefix;

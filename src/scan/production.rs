@@ -3,7 +3,6 @@
 use super::unit::Unit;
 use crate::ascii_class::AsciiClass;
 use crate::chars::CharClass;
-use crate::name_block::DottedRun;
 
 /// A name production that a lexer scans from a byte window.
 ///
@@ -146,8 +145,13 @@ impl NameProduction {
             return None;
         }
         let (&first, rest) = text.split_first()?;
-        let run = DottedRun::of(rest);
-        Some(self.accepts_ascii(first, true) && run.name_end == rest.len())
+        Some(
+            self.accepts_ascii(first, true)
+                && rest
+                    .iter()
+                    .all(|&byte| byte == b'.' || AsciiClass::of(byte).is_name())
+                && rest.last() != Some(&b'.'),
+        )
     }
 
     /// Whether `byte` is ASCII and decided by [`Self::accepts_ascii`]
@@ -161,14 +165,18 @@ impl NameProduction {
     /// the common case, without the per-unit dispatch. Dots are not part
     /// of the name's `length` until a name character follows them.
     #[inline]
-    fn ascii_tail(window: &[u8], at: usize, length: usize) -> (usize, usize) {
-        let run = DottedRun::of(window.get(at..).unwrap_or_default());
-        let length = if run.name_end > 0 {
-            at + run.name_end
-        } else {
-            length
-        };
-        (at + run.end, length)
+    fn ascii_tail(window: &[u8], mut at: usize, mut length: usize) -> (usize, usize) {
+        while let Some(&byte) = window.get(at) {
+            if AsciiClass::of(byte).is_name() {
+                at += 1;
+                length = at;
+            } else if byte == b'.' {
+                at += 1;
+            } else {
+                break;
+            }
+        }
+        (at, length)
     }
 
     /// Whether `c` may start the production. ASCII digits are handled by
