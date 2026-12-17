@@ -5,6 +5,7 @@
 //! ```
 
 use super::{LocalGrammar, LocalNameError};
+use crate::ascii_class::AsciiClass;
 use crate::chars::CharClass;
 
 /// The SPARQL 1.0 `PN_LOCAL` production.
@@ -14,6 +15,38 @@ impl PnLocal10 {
     const GRAMMAR: LocalGrammar = LocalGrammar::PnLocalSparql10;
 
     pub(super) fn validate(lexical: &str) -> Result<(), LocalNameError> {
+        if lexical.is_ascii() {
+            Self::validate_ascii(lexical.as_bytes())
+        } else {
+            Self::validate_unicode(lexical)
+        }
+    }
+
+    /// The byte-table path for an all-ASCII local name; the same verdict as
+    /// [`Self::validate_unicode`].
+    fn validate_ascii(bytes: &[u8]) -> Result<(), LocalNameError> {
+        let Some((&first, rest)) = bytes.split_first() else {
+            return Err(LocalNameError::Empty {
+                grammar: Self::GRAMMAR,
+            });
+        };
+        let class = AsciiClass::of(first);
+        if !(class.is_start() || class.is_digit()) {
+            return Err(Self::invalid(0, char::from(first)));
+        }
+        for (at, &byte) in rest.iter().enumerate() {
+            if byte != b'.' && !AsciiClass::of(byte).is_name() {
+                return Err(Self::invalid(at + 1, char::from(byte)));
+            }
+        }
+        match bytes.last() {
+            Some(b'.') => Err(Self::invalid(bytes.len() - 1, '.')),
+            _ => Ok(()),
+        }
+    }
+
+    /// The reference check, one Unicode character at a time.
+    pub(super) fn validate_unicode(lexical: &str) -> Result<(), LocalNameError> {
         let mut last = None;
         for (at, c) in lexical.char_indices() {
             let ok = if at == 0 {

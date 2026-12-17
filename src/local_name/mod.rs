@@ -12,3 +12,6 @@ mod value;
 pub use error::LocalNameError;
 pub use grammar::LocalGrammar;
 pub use value::{EscapedLocalName, IriSuffix};
+
+#[cfg(test)]
+mod tests;
