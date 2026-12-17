@@ -5,7 +5,7 @@ use iri_rfc3987::Iri;
 
 use super::abbreviation::{Abbreviation, FullIriReason};
 use super::map::PrefixMap;
-use super::trie::BindingIndex;
+use super::namespace_index::{BindingIndex, Namespaces};
 use crate::local_name::{EscapedLocalName, LocalGrammar};
 use crate::name_syntax::{CandidateSelection, NameSyntax};
 
@@ -77,7 +77,10 @@ impl PrefixMap {
         matched: &mut bool,
     ) -> Option<Candidate<'a>> {
         let mut limit = iri.len();
-        while let Some((len, bindings)) = self.trie.deepest(iri, limit) {
+        while let Some((len, bindings)) =
+            self.namespaces
+                .deepest(Namespaces(&self.entries), iri, limit)
+        {
             if let Some(found) = self.try_namespace(iri, len, bindings, syntax, grammar, matched) {
                 return Some(found);
             }
@@ -95,7 +98,10 @@ impl PrefixMap {
     ) -> Option<Candidate<'a>> {
         let mut best: Option<Candidate<'a>> = None;
         let mut limit = iri.len();
-        while let Some((len, bindings)) = self.trie.deepest(iri, limit) {
+        while let Some((len, bindings)) =
+            self.namespaces
+                .deepest(Namespaces(&self.entries), iri, limit)
+        {
             for &binding in bindings {
                 let one = core::slice::from_ref(&binding);
                 if let Some(found) = self.try_namespace(iri, len, one, syntax, grammar, matched)
