@@ -3,6 +3,7 @@
 use super::{LocalGrammar, LocalNameError};
 use crate::ascii_class::AsciiClass;
 use crate::chars::CharClass;
+use crate::name_word::DottedRun;
 
 /// The XML Namespaces `NCName` production.
 pub(super) struct NcNameLocal;
@@ -29,11 +30,9 @@ impl NcNameLocal {
         if !AsciiClass::of(first).is_start() {
             return Err(Self::invalid(0, char::from(first)));
         }
-        match rest
-            .iter()
-            .position(|&byte| byte != b'.' && !AsciiClass::of(byte).is_name())
-        {
-            Some(at) => Err(Self::invalid(at + 1, char::from(rest[at]))),
+        let at = DottedRun::of(rest).end;
+        match rest.get(at) {
+            Some(&byte) => Err(Self::invalid(at + 1, char::from(byte))),
             None => Ok(()),
         }
     }

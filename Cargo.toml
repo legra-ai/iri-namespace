@@ -27,6 +27,7 @@ serde = { version = "1", features = ["derive"] }
 rhusky = "2.0.20"
 
 [dev-dependencies]
+criterion = { version = "0.8.1", default-features = false, features = ["cargo_bench_support"] }
 curie = "0.1.4"
 prefixmap = "0.3.49"
 rudof_iri = "0.3.49"
@@ -49,4 +50,8 @@ harness = false
 [[bench]]
 name = "comparison"
 path = "benches/comparison/main.rs"
+harness = false
+
+[[bench]]
+name = "name_scan"
 harness = false

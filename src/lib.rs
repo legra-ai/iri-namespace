@@ -7,6 +7,7 @@ mod error;
 mod kind;
 mod local_name;
 mod name_syntax;
+mod name_word;
 mod namespace;
 mod prefix;
 mod prefix_label;
