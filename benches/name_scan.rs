@@ -10,7 +10,7 @@ use criterion::{Criterion, Throughput};
 use iri_namespace::NameProduction;
 
 /// `(case, production, token)`: each token is scanned in a window that
-/// continues with ` ;\n` as a Turtle statement would.
+/// continues as a Turtle statement in a read buffer would.
 const CASES: [(&str, NameProduction, &str); 7] = [
     ("prefix", NameProduction::PnPrefix, "rdfs"),
     ("short", NameProduction::PnLocal, "type"),
@@ -32,7 +32,7 @@ const CASES: [(&str, NameProduction, &str); 7] = [
 fn scan(criterion: &mut Criterion) {
     let mut group = criterion.benchmark_group("name_scan");
     for (case, production, token) in CASES {
-        let window = format!("{token} ;\n");
+        let window = format!("{token} ;\n    ex:next \"object\" .\n");
         assert_eq!(
             production.scan(window.as_bytes()).length(),
             token.len(),
@@ -56,7 +56,7 @@ fn main() {
         criterion.final_summary();
     } else {
         for (case, production, token) in CASES {
-            let window = format!("{token} ;\n");
+            let window = format!("{token} ;\n    ex:next \"object\" .\n");
             assert_eq!(
                 production.scan(window.as_bytes()).length(),
                 token.len(),
