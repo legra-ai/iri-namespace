@@ -9,6 +9,7 @@ use super::label_index::LabelIndex;
 use super::namespace_index::{BindingIndex, NamespaceIndex, Namespaces};
 use crate::name_syntax::NameSyntax;
 use crate::prefix_label::PrefixLabel;
+use crate::standard_prefix::StandardPrefix;
 
 /// What happens when a label is declared a second time with a different
 /// namespace.
@@ -64,6 +65,24 @@ impl PrefixMap {
             policy,
             ..Self::default()
         }
+    }
+
+    /// A map that already binds the [`StandardPrefix`]es of `syntax`.
+    ///
+    /// Under [`RedeclarationPolicy::Reject`] a document may then repeat a
+    /// standard prefix with its own namespace, but not rebind it.
+    ///
+    /// # Panics
+    ///
+    /// Never: a syntax's standard labels are distinct.
+    #[must_use]
+    pub fn with_standard_prefixes(syntax: NameSyntax, policy: RedeclarationPolicy) -> Self {
+        let mut map = Self::new(policy);
+        for prefix in StandardPrefix::of(syntax) {
+            map.declare_binding(prefix.binding())
+                .expect("standard labels are distinct");
+        }
+        map
     }
 
     /// Declare `label` → `namespace`.

@@ -24,6 +24,10 @@ pub enum NameSyntax {
     OwlManchester,
     /// OWL 2 XML: `abbreviatedIRI` text as in Functional Syntax.
     OwlXml,
+    /// OWL/JSON: `prefixName:localName` per SPARQL 1.0 `PNAME_LN`; full
+    /// IRIs as `<…>`. Both sit in JSON strings, whose escaping is the
+    /// caller's.
+    OwlJson,
     /// RDF/XML `QName`: non-empty `NCName` prefix and `NCName` local part.
     /// A predicate or element type whose IRI cannot be split this way
     /// cannot be written at all; see
@@ -50,7 +54,7 @@ pub enum CandidateSelection {
 
 impl NameSyntax {
     /// Every syntax.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Turtle,
         Self::TriG,
         Self::Sparql,
@@ -59,6 +63,7 @@ impl NameSyntax {
         Self::OwlFunctional,
         Self::OwlManchester,
         Self::OwlXml,
+        Self::OwlJson,
         Self::RdfXml,
         Self::JsonLd,
         Self::Rdfa,
@@ -71,7 +76,7 @@ impl NameSyntax {
     pub const fn local_grammar(self) -> Option<LocalGrammar> {
         match self {
             Self::Turtle | Self::TriG | Self::Sparql => Some(LocalGrammar::PnLocal),
-            Self::OwlFunctional | Self::OwlManchester | Self::OwlXml => {
+            Self::OwlFunctional | Self::OwlManchester | Self::OwlXml | Self::OwlJson => {
                 Some(LocalGrammar::PnLocalSparql10)
             }
             Self::RdfXml => Some(LocalGrammar::NcName),
@@ -127,7 +132,8 @@ impl NameSyntax {
             | Self::Sparql
             | Self::OwlFunctional
             | Self::OwlManchester
-            | Self::OwlXml => label.is_pn_prefix(),
+            | Self::OwlXml
+            | Self::OwlJson => label.is_pn_prefix(),
             Self::RdfXml => {
                 !text.is_empty() && !text.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("xml"))
             }
@@ -168,10 +174,10 @@ impl NameSyntax {
     }
 
     /// Write a full or relative IRI reference in the syntax's IRI
-    /// position: `<…>` for the Turtle family, N-Triples and the OWL text
-    /// syntaxes; the bare reference for the XML, JSON-LD and `RDFa`
-    /// syntaxes, whose IRIs sit in attribute values or strings (the
-    /// caller applies XML or JSON string escaping).
+    /// position: `<…>` for the Turtle family, N-Triples, the OWL text
+    /// syntaxes and OWL/JSON; the bare reference for the XML, JSON-LD and
+    /// `RDFa` syntaxes, whose IRIs sit in attribute values or strings. The
+    /// caller applies XML or JSON string escaping.
     ///
     /// # Errors
     ///
@@ -184,7 +190,8 @@ impl NameSyntax {
             | Self::NTriples
             | Self::NQuads
             | Self::OwlFunctional
-            | Self::OwlManchester => write!(out, "<{iri}>"),
+            | Self::OwlManchester
+            | Self::OwlJson => write!(out, "<{iri}>"),
             Self::OwlXml | Self::RdfXml | Self::JsonLd | Self::Rdfa | Self::RdfaSafeCurie => {
                 out.write_str(iri)
             }
