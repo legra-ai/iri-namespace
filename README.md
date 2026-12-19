@@ -135,7 +135,7 @@ assert_eq!(map.expand_prefixed_name("ex:a\\/b", NameSyntax::Turtle)?.as_str(), "
 | `NameSyntax` | Local-name grammar (`LocalGrammar`) | Notes |
 | --- | --- | --- |
 | `Turtle`, `TriG`, `Sparql` | `PnLocal`: SPARQL 1.1 `PN_LOCAL` with `PLX` | `\` escapes removed on expansion; `%XX` kept verbatim |
-| `OwlFunctional`, `OwlManchester`, `OwlXml` | `PnLocalSparql10`: SPARQL 1.0 `PN_LOCAL` | OWL 2 references SPARQL 1.0 `PNAME_LN`: no escapes, never empty |
+| `OwlFunctional`, `OwlManchester`, `OwlXml`, `OwlJson` | `PnLocalSparql10`: SPARQL 1.0 `PN_LOCAL` | OWL 2 references SPARQL 1.0 `PNAME_LN`: no escapes, never empty |
 | `RdfXml` | `NcName` | no escapes; `QNameSplit` finds an element-name split, or reports that none exists |
 | `JsonLd` | `JsonLdSuffix` | `@prefix` flag / gen-delim rule (§4.4); shortest compact IRI wins |
 | `Rdfa`, `RdfaSafeCurie` | `CurieReference` (`irelative-ref`) | safe CURIEs render as `[p:l]` |
