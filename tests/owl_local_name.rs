@@ -1,7 +1,10 @@
 //! OWL 2 Functional, Manchester, OWL/XML and OWL/JSON `abbreviatedIRI`: SPARQL 1.0
 //! `PNAME_LN` (no `:`/`%`/escapes in the local part, never empty).
 
-use iri_namespace::{CandidateSelection, ExpansionError, LocalGrammar, NameSyntax, PrefixLabel};
+use iri_namespace::{
+    CandidateSelection, Declaration, ExpansionError, LocalGrammar, NameSyntax, PrefixLabel,
+    PrefixMap, PrefixMapError, RedeclarationPolicy, StandardPrefix,
+};
 
 mod common;
 use common::{iri, map};
@@ -97,4 +100,25 @@ fn owl_json_names_behave_as_in_functional_syntax() {
         m.expand_prefixed_name(":", syntax),
         Err(ExpansionError::InvalidLocalName(_))
     ));
+}
+
+#[test]
+fn standard_prefixes_are_bound_and_fixed() {
+    let syntax = NameSyntax::OwlJson;
+    let mut m = PrefixMap::with_standard_prefixes(syntax, RedeclarationPolicy::Reject);
+    let label = || PrefixLabel::try_new("owl".to_owned()).unwrap();
+    assert_eq!(m.len(), 4);
+    assert_eq!(
+        m.expand_prefixed_name("xsd:integer", syntax),
+        Ok(iri("http://www.w3.org/2001/XMLSchema#integer"))
+    );
+    assert_eq!(
+        m.declare(label(), iri("http://www.w3.org/2002/07/owl#")),
+        Ok(Declaration::Unchanged)
+    );
+    assert!(matches!(
+        m.declare(label(), iri("http://example.org/")),
+        Err(PrefixMapError::DuplicatePrefix { .. })
+    ));
+    assert!(StandardPrefix::of(NameSyntax::Turtle).is_empty());
 }

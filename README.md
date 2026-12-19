@@ -141,6 +141,10 @@ assert_eq!(map.expand_prefixed_name("ex:a\\/b", NameSyntax::Turtle)?.as_str(), "
 | `Rdfa`, `RdfaSafeCurie` | `CurieReference` (`irelative-ref`) | safe CURIEs render as `[p:l]` |
 | `NTriples`, `NQuads` | none | always full IRIs |
 
+`StandardPrefix::of(syntax)` lists the prefixes a syntax binds without a
+declaration (`rdf`, `rdfs`, `xsd` and `owl` in the OWL 2 text syntaxes and
+OWL/JSON), and `PrefixMap::with_standard_prefixes` starts from them.
+
 Abbreviation binary-searches the declared namespaces, kept as binding
 indices sorted by namespace over the bindings' own text (four bytes per
 prefix; labels sit in an `FxHash` table of the same width), and climbs to

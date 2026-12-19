@@ -14,6 +14,7 @@ mod prefix_map;
 mod prefixed;
 mod qname_split;
 mod scan;
+mod standard_prefix;
 mod syntax;
 
 #[cfg(test)]
@@ -34,4 +35,5 @@ pub use prefix_map::{
 pub use prefixed::PrefixedNamespace;
 pub use qname_split::QNameSplit;
 pub use scan::{NameProduction, NameScan};
+pub use standard_prefix::StandardPrefix;
 pub use syntax::{CurieSyntax, PrefixSyntax};
