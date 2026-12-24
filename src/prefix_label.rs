@@ -70,6 +70,18 @@ impl<T: AsRef<str>> PrefixLabel<T> {
             || (text.chars().next().is_some_and(CharClass::is_base) && !text.ends_with('.'))
     }
 
+    /// The order of a prefix block: shorter labels first, counted in
+    /// characters, then by Unicode code point. The empty label is therefore
+    /// first.
+    ///
+    /// The [`Ord`] of this type is code-point order alone.
+    #[must_use]
+    pub fn block_order<U: AsRef<str>>(&self, other: &PrefixLabel<U>) -> core::cmp::Ordering {
+        let (a, b) = (self.as_str(), other.as_str());
+        // UTF-8 bytes sort like the code points they encode.
+        (a.chars().count(), a).cmp(&(b.chars().count(), b))
+    }
+
     /// Borrow as `PrefixLabel<&str>`.
     #[must_use]
     pub fn as_borrowed(&self) -> PrefixLabel<&str> {

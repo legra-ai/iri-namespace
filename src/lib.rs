@@ -4,13 +4,17 @@
 mod ascii_class;
 mod chars;
 mod error;
+mod iri_split;
 mod kind;
 mod local_name;
 mod name_syntax;
 mod namespace;
+mod namespaces_table;
 mod prefix;
+mod prefix_generation;
 mod prefix_label;
 mod prefix_map;
+mod prefix_resolution;
 mod prefixed;
 mod qname_split;
 mod rdf_toolkit;
@@ -23,15 +27,24 @@ mod tests;
 
 pub use chars::CharClass;
 pub use error::NamespaceError;
+pub use iri_split::IriSplit;
 pub use kind::NamespaceKind;
 pub use local_name::{EscapedLocalName, IriSuffix, LocalGrammar, LocalNameError};
 pub use name_syntax::{CandidateSelection, NameSyntax};
 pub use namespace::Namespace;
+pub use namespaces_table::{
+    NamespacesEditError, NamespacesError, NamespacesErrorKind, NamespacesTable,
+};
 pub use prefix::Prefix;
+pub use prefix_generation::{NamespaceDifference, NamespaceDifferences, PrefixRules};
 pub use prefix_label::{PrefixLabel, PrefixLabelError};
 pub use prefix_map::{
-    Abbreviation, BaseIri, Declaration, ExpansionError, FullIriReason, JsonLdPrefixFlag,
-    PrefixBinding, PrefixMap, PrefixMapError, RedeclarationPolicy,
+    Abbreviation, AbbreviationPolicy, BaseIri, Declaration, ExpansionError, FullIriReason,
+    JsonLdPrefixFlag, PrefixBinding, PrefixMap, PrefixMapError, RedeclarationPolicy,
+};
+pub use prefix_resolution::{
+    PrefixFinding, PrefixOrigin, PrefixResolution, PrefixResolver, PrefixSource, ResolvedPrefix,
+    TableDistance,
 };
 pub use prefixed::PrefixedNamespace;
 pub use qname_split::QNameSplit;
