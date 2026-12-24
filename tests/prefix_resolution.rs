@@ -46,7 +46,7 @@ fn clashing_labels_all_take_in_the_next_segment() {
         ],
     );
     let found: Vec<_> = labels(&resolution).into_iter().map(|(l, _)| l).collect();
-    assert_eq!(found, ["utilities-analytics", "loansgeneral-analytics"]);
+    assert_eq!(found, ["utilities-analytics", "loans-general-analytics"]);
     assert!(resolution.findings().is_empty());
 }
 
@@ -268,4 +268,35 @@ fn terms_ask_for_their_own_namespace() {
         labels(&resolver.resolve()),
         [("b", "http://a.example/b/"), ("x", "http://a.example/x#")]
     );
+}
+
+#[test]
+fn an_offered_namespace_gets_only_a_prefix_that_is_declared() {
+    let page = "http://acme.org/pages/";
+    let resolve = |declared: &[Declared<'_>]| {
+        let mut resolver = PrefixResolver::new();
+        for &(source, prefix, namespace) in declared {
+            resolver.declare(source, PrefixBinding::new(label(prefix), iri(namespace)));
+        }
+        for link in ["Home", "", "a%20b"] {
+            // The last two have no prefixed name.
+            let is_split = resolver.offer_for(&iri(&format!("{page}{link}"))).is_ok();
+            assert_eq!(is_split, link == "Home");
+        }
+        resolver.offer(&iri(SKOS_HTTPS));
+        resolver.resolve()
+    };
+    // Not declared: no prefix, and no report about `https`.
+    let resolution = resolve(&[BUILT_IN_SKOS]);
+    assert!(resolution.prefixes().is_empty());
+    assert!(resolution.findings().is_empty());
+    let own = (PrefixSource::Document, "p", page);
+    assert_eq!(labels(&resolve(&[own])), [("p", page)]);
+    // Its only prefix belongs to a namespace of a stronger source.
+    let taken = (PrefixSource::Document, "p", "http://other.example/");
+    let weaker = (PrefixSource::BuiltIn, "p", page);
+    assert!(resolve(&[taken, weaker]).prefixes().is_empty());
+    // A declared one is reported as any other.
+    let resolution = resolve(&[BUILT_IN_SKOS, (PrefixSource::Document, "s", SKOS_HTTPS)]);
+    assert_eq!(resolution.findings().len(), 1);
 }

@@ -68,8 +68,12 @@ use crate::prefix_map::{FullIriReason, PrefixBinding};
 pub struct PrefixResolver {
     // bounded: one entry per declared prefix.
     declarations: Vec<SourcedBinding>,
+    // bounded: one entry per declared prefix.
+    declared: BTreeSet<String>,
     // bounded: one entry per distinct namespace in use.
     required: BTreeSet<String>,
+    // bounded: some of the declared namespaces.
+    offered: BTreeSet<String>,
 }
 
 impl PrefixResolver {
@@ -81,6 +85,8 @@ impl PrefixResolver {
 
     /// Add one declared prefix of `source`.
     pub fn declare(&mut self, source: PrefixSource, binding: PrefixBinding) {
+        self.declared
+            .insert(binding.namespace().as_str().to_owned());
         self.declarations.push(SourcedBinding { source, binding });
     }
 
@@ -129,6 +135,44 @@ impl PrefixResolver {
         }
     }
 
+    /// Use a prefix for the namespace of `iri` if a table declares one, and
+    /// otherwise leave it without one: nothing is generated, and nothing is
+    /// reported about it.
+    ///
+    /// This is for an IRI that the document only links to, such as a web
+    /// page. Declare all tables first: a namespace that no table has declared
+    /// yet is not kept, so any number of them may be offered.
+    ///
+    /// # Errors
+    ///
+    /// Why `iri` is written in full and needs no prefix.
+    pub fn offer_for<T: Bos<str>>(&mut self, iri: &Iri<T>) -> Result<(), FullIriReason> {
+        self.offer_str(IriSplit::of(iri)?.namespace());
+        Ok(())
+    }
+
+    /// As [`Self::offer_for`], for a namespace.
+    pub fn offer<T: Bos<str>>(&mut self, namespace: &Iri<T>) {
+        self.offer_str(namespace.as_str());
+    }
+
+    fn offer_str(&mut self, namespace: &str) {
+        if self.declared.contains(namespace) && !self.offered.contains(namespace) {
+            self.offered.insert(namespace.to_owned());
+        }
+    }
+
+    /// The required namespaces, and those offered that keep a prefix.
+    fn wanted<'a>(&'a self, declared: &DeclaredPrefixes<'a>) -> BTreeSet<&'a str> {
+        let offered = self.offered.iter().map(String::as_str);
+        let kept = offered.filter(|namespace| declared.held_by(namespace).is_some());
+        self.required
+            .iter()
+            .map(String::as_str)
+            .chain(kept)
+            .collect()
+    }
+
     /// Choose the prefixes.
     ///
     /// # Panics
@@ -138,19 +182,20 @@ impl PrefixResolver {
     #[must_use]
     pub fn resolve(&self) -> PrefixResolution {
         let declared = DeclaredPrefixes::new(&self.declarations);
-        let families = Families::new(&declared, &self.required);
-        let generated = self.generate(&declared, &families);
+        let wanted = self.wanted(&declared);
+        let families = Families::new(&declared, &wanted);
+        let generated = Self::generate(&wanted, &declared, &families);
         let label_of = |namespace: &str| match declared.held_by(namespace) {
             Some(held) => held.binding.label().clone(),
             None => Self::label(generated[namespace].clone()),
         };
-        let mut prefixes = Vec::with_capacity(self.required.len());
+        let mut prefixes = Vec::with_capacity(wanted.len());
         let mut findings = Vec::new();
-        for namespace in &self.required {
+        for &namespace in &wanted {
             let held = declared.held_by(namespace);
             prefixes.push(held.map_or_else(
                 || {
-                    let iri = IriRef::parse_owned(namespace.clone())
+                    let iri = IriRef::parse_owned(namespace.to_owned())
                         .expect("a namespace cut from an IRI at a separator is an IRI");
                     let binding = PrefixBinding::new(label_of(namespace), iri);
                     ResolvedPrefix::new(binding, PrefixOrigin::Generated)
@@ -162,7 +207,7 @@ impl PrefixResolver {
                     prefix: lost.binding.label().clone(),
                     kept_by: keeper.namespace().to_owned(),
                     kept_source: keeper.source,
-                    namespace: namespace.clone(),
+                    namespace: namespace.to_owned(),
                     source: lost.source,
                     assigned: label_of(namespace),
                 }
@@ -172,7 +217,7 @@ impl PrefixResolver {
                 |differences| {
                     let best = declared.best_of(known);
                     PrefixFinding::NearDuplicate {
-                        namespace: namespace.clone(),
+                        namespace: namespace.to_owned(),
                         origin: held.map_or(PrefixOrigin::Generated, SourcedBinding::origin),
                         known: known.to_owned(),
                         known_prefix: best
@@ -188,14 +233,14 @@ impl PrefixResolver {
 
     /// Labels for the required namespaces that keep no declared prefix.
     fn generate<'a>(
-        &'a self,
+        wanted: &BTreeSet<&'a str>,
         declared: &DeclaredPrefixes<'a>,
         families: &Families<'a>,
     ) -> BTreeMap<&'a str, String> {
         let mut assigner = LabelAssigner::new(declared.labels());
         let mut independent = Vec::new();
         let mut dependent = Vec::new();
-        for namespace in &self.required {
+        for &namespace in wanted {
             if declared.held_by(namespace).is_some() {
                 continue;
             }
@@ -203,7 +248,7 @@ impl PrefixResolver {
             if model == namespace {
                 independent.push(Climber::new(namespace));
             } else {
-                dependent.push((namespace.as_str(), model));
+                dependent.push((namespace, model));
             }
         }
         let mut labels = assigner.assign(independent);
@@ -246,14 +291,14 @@ struct Family<'a> {
 }
 
 impl<'a> Families<'a> {
-    fn new(declared: &DeclaredPrefixes<'a>, required: &'a BTreeSet<String>) -> Self {
+    fn new(declared: &DeclaredPrefixes<'a>, wanted: &BTreeSet<&'a str>) -> Self {
         let mut families = Self {
             by_family: BTreeMap::new(),
         };
         for namespace in declared.namespaces() {
-            families.add(declared, namespace, required.contains(namespace));
+            families.add(declared, namespace, wanted.contains(namespace));
         }
-        for namespace in required {
+        for &namespace in wanted {
             families.add(declared, namespace, true);
         }
         families

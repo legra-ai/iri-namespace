@@ -2,6 +2,7 @@
 #![deny(missing_docs)]
 
 mod ascii_class;
+mod built_in_prefixes;
 mod chars;
 mod error;
 mod iri_split;
@@ -25,6 +26,7 @@ mod syntax;
 #[cfg(test)]
 mod tests;
 
+pub use built_in_prefixes::BuiltInPrefixes;
 pub use chars::CharClass;
 pub use error::NamespaceError;
 pub use iri_split::IriSplit;

@@ -222,7 +222,8 @@ assert_eq!(written, ["acme:Order", "analytics:Mean", "parties:Buyer"]);
 ```
 
 **How a prefix is generated.** The last path segment that carries meaning is
-used, in lower case. Versions, dates and the words `ontology`, `ns`, `vocab`,
+used, in lower case, with a hyphen between the words of a name in mixed case.
+Versions, dates and the words `ontology`, `ns`, `vocab`,
 `schema`, `core`, `terms` and `def` are passed over. If nothing is left, the
 main label of the host name is used.
 
@@ -232,9 +233,10 @@ main label of the host name is used.
 | `https://spec.edmcouncil.org/fibo/ontology/FND/Utilities/Analytics/` | `analytics` |
 | `https://data.acme.org/ns/` | `acme` |
 | `http://example.org/2024/v2/parties#` | `parties` |
+| `http://example.org/MetadataFBCDebtAndEquities/` | `metadata-fbc-debt-and-equities` |
 
 When namespaces want the same prefix, each of them takes in the next segment
-to its left (`utilities-analytics`, `loansgeneral-analytics`) and then the host
+to its left (`utilities-analytics`, `loans-general-analytics`) and then the host
 (`acme-shipping`). A digest is added only when nothing readable tells them
 apart. The order in which namespaces are presented makes no difference. The
 exact rules are frozen, because they decide the bytes of a canonical form; the
@@ -246,6 +248,14 @@ or `https`, `#` or `/` at the end or neither, `www.` or not, letter case of the
 host. The IRI is never changed. A generated prefix shows the difference:
 `https://www.w3.org/2004/02/skos/core#` becomes `skos-https` when the `http`
 one is known as `skos`.
+
+**Namespaces that are only linked to.** `PrefixResolver::offer_for` is for an
+IRI that is not a term of a vocabulary, such as a web page. Its namespace gets
+a prefix if a table declares one, and otherwise stays as it is: no prefix is
+generated and nothing is reported.
+
+**The built-in table** is `BuiltInPrefixes`: well-known vocabularies, mostly
+from the initial context of `RDFa` Core.
 
 **The order of a prefix block** is `PrefixLabel::block_order`: shorter
 prefixes first, then by Unicode code point, so the empty prefix is first.
