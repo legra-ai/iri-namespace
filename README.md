@@ -188,6 +188,8 @@ order:
 A prefix that one source declares is passed over in every later source, and the
 namespace that has it there goes on to its next source. A declared prefix is
 never changed. The caller passes the tables in; the crate reads no files.
+`PrefixPrecedence::ProjectFirst` puts the project tables before the document,
+so that all documents of a project use the same prefixes.
 
 ```rust
 use iri_namespace::{AbbreviationPolicy, NameSyntax, NamespacesTable, PrefixResolver};
