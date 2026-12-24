@@ -85,6 +85,17 @@ impl PrefixMap {
         map
     }
 
+    /// A [`RedeclarationPolicy::Reject`] map of bindings whose labels the
+    /// caller knows to be distinct, indexed in one go.
+    pub(crate) fn from_distinct(entries: Vec<PrefixBinding>) -> Self {
+        Self {
+            labels: LabelIndex::rebuild(&entries),
+            namespaces: NamespaceIndex::rebuild(&entries),
+            entries,
+            ..Self::default()
+        }
+    }
+
     /// Declare `label` → `namespace`.
     ///
     /// # Errors
@@ -182,6 +193,16 @@ impl PrefixMap {
     /// Bindings in declaration order.
     pub fn iter(&self) -> impl Iterator<Item = &PrefixBinding> {
         self.entries.iter()
+    }
+
+    /// Bindings in the order of a prefix block; see
+    /// [`PrefixLabel::block_order`].
+    #[must_use]
+    pub fn in_block_order(&self) -> Vec<&PrefixBinding> {
+        // bounded: one reference per declared prefix label.
+        let mut bindings: Vec<_> = self.iter().collect();
+        bindings.sort_by(|a, b| a.label().block_order(b.label()));
+        bindings
     }
 
     /// Number of declared labels.
