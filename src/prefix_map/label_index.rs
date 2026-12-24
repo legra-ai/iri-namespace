@@ -76,11 +76,13 @@ impl LabelIndex {
         hash
     }
 
-    /// Slots probed for `label`, starting at its home slot.
+    /// Slots probed for `label`, starting at its home slot. A table with
+    /// fewer than [`Self::MAX_PROBE`] slots is half empty, so its probe ends
+    /// before it comes round.
     fn probe(&self, label: &str) -> impl Iterator<Item = usize> {
         let mask = self.slots.len() - 1;
         let home = Self::hash(label) & mask;
-        (0..self.slots.len().min(Self::MAX_PROBE)).map(move |step| (home + step) & mask)
+        (0..Self::MAX_PROBE).map(move |step| (home + step) & mask)
     }
 
     /// The binding labelled `label`.
