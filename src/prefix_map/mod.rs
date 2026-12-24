@@ -11,7 +11,7 @@ mod label_index;
 mod map;
 mod namespace_index;
 
-pub use abbreviation::{Abbreviation, FullIriReason};
+pub use abbreviation::{Abbreviation, AbbreviationPolicy, FullIriReason};
 pub use base::BaseIri;
 pub use binding::{JsonLdPrefixFlag, PrefixBinding};
 pub use error::{ExpansionError, PrefixMapError};

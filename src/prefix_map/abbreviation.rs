@@ -14,6 +14,30 @@ pub enum FullIriReason {
     /// A namespace matched, but the remaining local part cannot be
     /// written (or escaped) in the syntax's local-name grammar.
     LocalNameNotRepresentable,
+    /// The IRI has no `#` or `/` to split at (`urn:uuid:…`, `mailto:…`).
+    /// Only under [`AbbreviationPolicy::SplitAtSeparator`].
+    NoSeparator,
+    /// Nothing follows the last `#` or `/`: the IRI is itself a namespace.
+    /// Only under [`AbbreviationPolicy::SplitAtSeparator`].
+    EmptyLocalName,
+    /// The local name holds a character that Turtle writes with a backslash
+    /// or a percent escape, or cannot write at all. Only under
+    /// [`AbbreviationPolicy::SplitAtSeparator`].
+    LocalNameNeedsEscape,
+}
+
+/// Where an IRI may be divided into namespace and local name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum AbbreviationPolicy {
+    /// At the end of the longest declared namespace that fits, escaping the
+    /// local name where the syntax can.
+    #[default]
+    DeclaredNamespace,
+    /// Only where [`IriSplit`](crate::IriSplit) splits it. The result then
+    /// depends on the IRI and the prefix of that one namespace, not on what
+    /// else is declared, as a canonical form needs. No escape and no
+    /// relative reference is ever written.
+    SplitAtSeparator,
 }
 
 /// How one IRI is written in a given syntax.

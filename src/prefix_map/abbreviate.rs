@@ -3,9 +3,10 @@
 use borrow_or_share::Bos;
 use iri_rfc3987::Iri;
 
-use super::abbreviation::{Abbreviation, FullIriReason};
+use super::abbreviation::{Abbreviation, AbbreviationPolicy, FullIriReason};
 use super::map::PrefixMap;
 use super::namespace_index::{BindingIndex, Namespaces};
+use crate::iri_split::IriSplit;
 use crate::local_name::{EscapedLocalName, LocalGrammar};
 use crate::name_syntax::{CandidateSelection, NameSyntax};
 
@@ -29,6 +30,55 @@ impl PrefixMap {
         syntax: NameSyntax,
     ) -> Abbreviation<'a> {
         self.abbreviate_str(iri.as_str(), syntax)
+    }
+
+    /// Abbreviate `iri` for `syntax`, dividing it where `policy` allows.
+    ///
+    /// [`AbbreviationPolicy::DeclaredNamespace`] is [`Self::abbreviate`].
+    #[must_use]
+    pub fn abbreviate_with<'a, T: Bos<str>>(
+        &'a self,
+        iri: &'a Iri<T>,
+        syntax: NameSyntax,
+        policy: AbbreviationPolicy,
+    ) -> Abbreviation<'a> {
+        let iri = iri.as_str();
+        match policy {
+            AbbreviationPolicy::DeclaredNamespace => self.abbreviate_str(iri, syntax),
+            AbbreviationPolicy::SplitAtSeparator => self
+                .abbreviate_split(iri, syntax)
+                .unwrap_or_else(|reason| Abbreviation::Full { iri, reason }),
+        }
+    }
+
+    fn abbreviate_split<'a>(
+        &'a self,
+        iri: &'a str,
+        syntax: NameSyntax,
+    ) -> Result<Abbreviation<'a>, FullIriReason> {
+        let grammar = syntax
+            .local_grammar()
+            .ok_or(FullIriReason::NoPrefixedNames)?;
+        let split = IriSplit::of_str(iri)?;
+        let namespace = split.namespace();
+        let binding = self
+            .namespaces
+            .deepest(Namespaces(&self.entries), namespace, namespace.len())
+            .filter(|&(len, _)| len == namespace.len())
+            .and_then(|(_, bindings)| {
+                bindings
+                    .iter()
+                    .map(|&binding| &self.entries[binding as usize])
+                    .find(|binding| binding.is_usable_in(syntax))
+            })
+            .ok_or(FullIriReason::NoMatchingNamespace)?;
+        let local = grammar
+            .escape(split.local())
+            .map_err(|_| FullIriReason::LocalNameNotRepresentable)?;
+        Ok(Abbreviation::Prefixed {
+            prefix: binding.label(),
+            local,
+        })
     }
 
     /// [`Self::abbreviate`] over an IRI string the caller already

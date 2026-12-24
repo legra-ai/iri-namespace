@@ -33,14 +33,12 @@ pub(super) struct NamespaceIndex {
 impl NamespaceIndex {
     /// Index every entry, in declaration order.
     pub(super) fn rebuild(entries: &[PrefixBinding]) -> Self {
-        let mut index = Self {
-            sorted: Vec::with_capacity(entries.len()),
-        };
-        for binding in 0..entries.len() {
-            let binding = BindingIndex::try_from(binding).expect("prefix count fits u32");
-            index.insert(Namespaces(entries), binding);
-        }
-        index
+        let mut sorted: Vec<BindingIndex> = (0..entries.len())
+            .map(|binding| BindingIndex::try_from(binding).expect("prefix count fits u32"))
+            .collect();
+        // Stable, so bindings of one namespace stay in declaration order.
+        sorted.sort_by_key(|&binding| Namespaces(entries).bytes(binding));
+        Self { sorted }
     }
 
     /// Index `binding`, which follows every indexed binding in declaration
