@@ -45,8 +45,8 @@ pub use prefix_map::{
     JsonLdPrefixFlag, PrefixBinding, PrefixMap, PrefixMapError, RedeclarationPolicy,
 };
 pub use prefix_resolution::{
-    PrefixFinding, PrefixOrigin, PrefixResolution, PrefixResolver, PrefixSource, ResolvedPrefix,
-    TableDistance,
+    PrefixFinding, PrefixOrigin, PrefixPrecedence, PrefixResolution, PrefixResolver, PrefixSource,
+    ResolvedPrefix, TableDistance,
 };
 pub use prefixed::PrefixedNamespace;
 pub use qname_split::QNameSplit;

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use super::precedence::PrefixPrecedence;
 use super::source::{PrefixOrigin, PrefixSource};
 use crate::prefix_map::PrefixBinding;
 
@@ -38,15 +39,16 @@ pub(super) struct DeclaredPrefixes<'a> {
 }
 
 impl<'a> DeclaredPrefixes<'a> {
-    pub(super) fn new(declarations: &'a [SourcedBinding]) -> Self {
+    pub(super) fn new(declarations: &'a [SourcedBinding], precedence: PrefixPrecedence) -> Self {
+        let rank = |declaration: &SourcedBinding| precedence.rank(declaration.source);
         let mut keepers: BTreeMap<&str, &SourcedBinding> = BTreeMap::new();
         let mut by_namespace: BTreeMap<&str, Vec<&SourcedBinding>> = BTreeMap::new();
         for declaration in declarations {
             keepers
                 .entry(declaration.label())
                 .and_modify(|keeper| {
-                    if (declaration.source, declaration.namespace())
-                        < (keeper.source, keeper.namespace())
+                    if (rank(declaration), declaration.namespace())
+                        < (rank(keeper), keeper.namespace())
                     {
                         *keeper = declaration;
                     }
@@ -60,7 +62,7 @@ impl<'a> DeclaredPrefixes<'a> {
         for declarations in by_namespace.values_mut() {
             declarations.sort_by(|a, b| {
                 let by_label = || a.binding.label().block_order(b.binding.label());
-                a.source.cmp(&b.source).then_with(by_label)
+                rank(a).cmp(&rank(b)).then_with(by_label)
             });
             declarations.dedup_by(|later, kept| later.label() == kept.label());
         }

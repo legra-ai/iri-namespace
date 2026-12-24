@@ -2,7 +2,7 @@
 
 use iri_namespace::{
     NamespaceDifference, NamespacesTable, PrefixBinding, PrefixFinding, PrefixOrigin,
-    PrefixResolution, PrefixResolver, PrefixSource, TableDistance,
+    PrefixPrecedence, PrefixResolution, PrefixResolver, PrefixSource, TableDistance,
 };
 
 mod common;
@@ -15,7 +15,15 @@ const SKOS_HTTPS: &str = "https://www.w3.org/2004/02/skos/core#";
 const BUILT_IN_SKOS: Declared<'_> = (PrefixSource::BuiltIn, "skos", SKOS);
 
 fn resolve(declared: &[Declared<'_>], required: &[&str]) -> PrefixResolution {
-    let mut resolver = PrefixResolver::new();
+    resolve_with(PrefixPrecedence::DocumentFirst, declared, required)
+}
+
+fn resolve_with(
+    precedence: PrefixPrecedence,
+    declared: &[Declared<'_>],
+    required: &[&str],
+) -> PrefixResolution {
+    let mut resolver = PrefixResolver::new().with_precedence(precedence);
     for &(source, prefix, namespace) in declared {
         resolver.declare(source, PrefixBinding::new(label(prefix), iri(namespace)));
     }
@@ -152,6 +160,45 @@ fn a_prefix_of_a_nearer_source_is_passed_over_in_a_farther_one() {
         "prefix 'ex:' stays with <http://a.example/x#> (the document); \
          <http://b.example/y#> (the nearest project table) gets 'y:'"
     );
+}
+
+#[test]
+fn the_project_can_come_before_the_document() {
+    let project_first = |declared: &[Declared<'_>], required: &[&str]| {
+        resolve_with(PrefixPrecedence::ProjectFirst, declared, required)
+    };
+    let namespace = "http://a.example/x#";
+    let all = [
+        (PrefixSource::BuiltIn, "b", namespace),
+        (PrefixSource::Document, "document", namespace),
+        (PARENT, "parent", namespace),
+        (NEAREST, "nearest", namespace),
+    ];
+    for count in 1..=all.len() {
+        assert_eq!(
+            labels(&project_first(&all[..count], &[namespace])),
+            [(all[count - 1].1, namespace)]
+        );
+    }
+    // The document loses a prefix that the project has for something else.
+    let (ours, theirs) = ("http://a.example/x#", "http://b.example/y#");
+    let project = (PARENT, "ex", ours);
+    let document = (PrefixSource::Document, "ex", theirs);
+    for required in [&[theirs, ours][..], &[theirs]] {
+        let resolution = project_first(&[document, project], required);
+        assert!(labels(&resolution).contains(&("y", theirs)));
+        assert_eq!(
+            resolution.findings(),
+            [PrefixFinding::PrefixConflict {
+                prefix: label("ex"),
+                kept_by: ours.to_owned(),
+                kept_source: PARENT,
+                namespace: theirs.to_owned(),
+                source: PrefixSource::Document,
+                assigned: label("y"),
+            }]
+        );
+    }
 }
 
 #[test]

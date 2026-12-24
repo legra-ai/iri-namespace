@@ -22,7 +22,8 @@ impl TableDistance {
     }
 }
 
-/// A source of declared prefixes, strongest first.
+/// A source of declared prefixes, strongest first unless
+/// [`PrefixPrecedence`](crate::PrefixPrecedence) says otherwise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PrefixSource {
     /// The prefixes that the input document itself declares.
