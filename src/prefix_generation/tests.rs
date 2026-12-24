@@ -44,7 +44,7 @@ fn a_label_is_the_last_word_that_carries_meaning() {
             "rdf-syntax-ns",
         ),
         // `xml…` is reserved.
-        ("http://www.w3.org/2001/XMLSchema#", "w3-xmlschema"),
+        ("http://www.w3.org/2001/XMLSchema#", "w3-xml-schema"),
         ("http://example.org/a%20b(c)~d/", "abcd"),
         ("http://example.org/Größe/", "größe"),
         ("http://example.org/_x./", "x"),
@@ -57,6 +57,30 @@ fn a_label_is_the_last_word_that_carries_meaning() {
     ] {
         assert_eq!(label(namespace), expected, "{namespace}");
     }
+}
+
+#[test]
+fn a_name_in_mixed_case_is_divided_into_its_words() {
+    for (segment, expected) in [
+        (
+            "MetadataFBCDebtAndEquities",
+            "metadata-fbc-debt-and-equities",
+        ),
+        ("LoansGeneral", "loans-general"),
+        ("ISO20022Codes", "iso20022-codes"),
+        ("OpenAPIs", "open-apis"),
+        ("APIsAndURLs", "apis-and-urls"),
+        ("rdfSchema", "rdf-schema"),
+        ("FBC", "fbc"),
+        ("already-Hyphenated", "already-hyphenated"),
+        ("GrößeÄndern", "größe-ändern"),
+        ("Two%20Words", "two-words"),
+    ] {
+        let namespace = format!("http://example.org/{segment}/");
+        assert_eq!(label(&namespace), expected, "{segment}");
+    }
+    // Letter case in a host name means nothing.
+    assert_eq!(label("http://DataAcme.org/"), "dataacme");
 }
 
 #[test]

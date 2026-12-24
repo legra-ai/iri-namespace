@@ -16,8 +16,13 @@ use crate::prefix_label::PrefixLabel;
 ///
 /// The path of the namespace is divided at `/`, `?` and `#` (a URN also at
 /// `:`). In each segment, percent escapes and characters that an XML
-/// `NCName` cannot hold are dropped and letters are made lower case. A
-/// segment *carries meaning* unless it
+/// `NCName` cannot hold are dropped, a name in mixed case is divided into
+/// its words with `-`, and letters are made lower case:
+/// `MetadataFBCDebtAndEquities` gives `metadata-fbc-debt-and-equities`. A word
+/// starts at a capital after a small letter or a digit, and at the last
+/// capital of a run that a small letter follows, except the `s` of a plural
+/// (`OpenAPIs` gives `open-apis`). A version or date is not divided. A segment
+/// *carries meaning* unless it
 ///
 /// - is a version or a date: an optional `v`, then digits, optionally in
 ///   groups joined by `.`, `-` or `_` (`v2`, `1.0`, `2024`, `20240101`,
@@ -77,7 +82,7 @@ use crate::prefix_label::PrefixLabel;
 /// Characters that cannot start a Turtle prefix are removed from the start
 /// of a label, and `.` from its end. A label that starts with `xml` is
 /// passed over because XML reserves it: `http://www.w3.org/2001/XMLSchema#`
-/// becomes `w3-xmlschema`. Every generated label can therefore be used in
+/// becomes `w3-xml-schema`. Every generated label can therefore be used in
 /// every syntax of [`NameSyntax`](crate::NameSyntax) that has prefixes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PrefixRules;

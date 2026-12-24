@@ -37,7 +37,7 @@ impl<'a> Host<'a> {
         if labels.peek().is_some() && Self::is_country_registry(top, main) {
             main = labels.next().unwrap_or(main);
         }
-        Word::of(main).into_text()
+        Word::of_host(main).into_text()
     }
 
     fn is_country_registry(top: &str, label: &str) -> bool {
@@ -52,7 +52,7 @@ impl<'a> Host<'a> {
         let words: Vec<String> = self
             .labels()
             .chain(self.port)
-            .filter_map(|label| Word::of(label).into_text())
+            .filter_map(|label| Word::of_host(label).into_text())
             .collect();
         (!words.is_empty()).then(|| words.join("-"))
     }

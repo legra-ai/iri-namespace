@@ -3,7 +3,8 @@
 use super::rules::PrefixRules;
 use crate::chars::CharClass;
 
-/// The characters of a segment that a prefix may hold, in lower case.
+/// The characters of a segment that a prefix may hold, in lower case, with a
+/// hyphen between the words of a name in mixed case.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Word {
     text: String,
@@ -12,14 +13,27 @@ pub(super) struct Word {
 
 impl Word {
     pub(super) fn of(segment: &str) -> Self {
-        let text = Self::legal_text(segment);
-        let is_meaningful = text.chars().any(CharClass::is_base)
-            && !PrefixRules::GENERIC_SEGMENTS.contains(&text.as_str())
-            && !Self::is_version_or_date(&text);
+        let letters = Self::legal_letters(segment);
+        let plain = Self::lower(&letters);
+        // `2024Q1` is one word.
+        let is_version_or_date = Self::is_version_or_date(&plain);
+        let is_meaningful = plain.chars().any(CharClass::is_base)
+            && !PrefixRules::GENERIC_SEGMENTS.contains(&plain.as_str())
+            && !is_version_or_date;
+        let text = if is_version_or_date {
+            plain
+        } else {
+            Self::hyphenated(&letters)
+        };
         Self {
             text,
             is_meaningful,
         }
+    }
+
+    /// A part of a host name, in which letter case means nothing.
+    pub(super) fn of_host(label: &str) -> Self {
+        Self::of(&label.to_lowercase())
     }
 
     pub(super) const fn is_meaningful(&self) -> bool {
@@ -31,9 +45,11 @@ impl Word {
         (!self.text.is_empty()).then_some(self.text)
     }
 
-    fn legal_text(segment: &str) -> String {
+    /// The characters that a label may hold, in their own letter case.
+    fn legal_letters(segment: &str) -> Vec<char> {
         let bytes = segment.as_bytes();
-        let mut text = String::with_capacity(segment.len());
+        // bounded: the characters of one segment.
+        let mut letters = Vec::with_capacity(segment.len());
         let mut resume = 0;
         for (at, c) in segment.char_indices() {
             if at < resume {
@@ -43,9 +59,49 @@ impl Word {
                 resume = at + 3;
                 continue;
             }
-            text.extend(c.to_lowercase().filter(|&c| CharClass::is_ncname_char(c)));
+            if c.to_lowercase().any(CharClass::is_ncname_char) {
+                letters.push(c);
+            }
         }
+        letters
+    }
+
+    fn lower(letters: &[char]) -> String {
+        letters
+            .iter()
+            .flat_map(|c| c.to_lowercase())
+            .filter(|&c| CharClass::is_ncname_char(c))
+            .collect()
+    }
+
+    fn hyphenated(letters: &[char]) -> String {
+        let mut text = String::with_capacity(letters.len());
+        let mut start = 0;
+        for at in 1..letters.len() {
+            if Self::starts_word(letters, at) {
+                text.push_str(&Self::lower(&letters[start..at]));
+                text.push('-');
+                start = at;
+            }
+        }
+        text.push_str(&Self::lower(&letters[start..]));
         text
+    }
+
+    /// Whether a word of a name in mixed case starts at `at`: a capital
+    /// after a small letter or a digit, or the last capital of a run that a
+    /// small letter follows, except the `s` of a plural (`APIs`).
+    fn starts_word(letters: &[char], at: usize) -> bool {
+        let (before, here) = (letters[at - 1], letters[at]);
+        if !here.is_uppercase() {
+            return false;
+        }
+        if before.is_lowercase() || before.is_numeric() {
+            return true;
+        }
+        let is_small = |at: usize| letters.get(at).is_some_and(|c| c.is_lowercase());
+        let is_plural = letters.get(at + 1) == Some(&'s') && !is_small(at + 2);
+        before.is_uppercase() && is_small(at + 1) && !is_plural
     }
 
     /// `v2`, `1.0`, `2024`, `20240101`, `2024-01-01`, `2024q1`.
