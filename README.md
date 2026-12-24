@@ -154,6 +154,14 @@ shorter matches by searching again for the common prefix
 relative IRIs), or `Full` with a typed `FullIriReason`. The map does no I/O
 and holds no global state, so streaming readers and writers each own one.
 
+## Names as rdf-toolkit writes them
+
+`RdfToolkitPrefixes` abbreviates IRIs as [rdf-toolkit](https://github.com/edmcouncil/rdf-toolkit)
+2.0 does in RDF/XML with a DTD subset, for writers whose output must have the
+same bytes. Its rules differ from `NameSyntax::RdfXml` in a few places, which
+its documentation lists. Where rdf-toolkit's abbreviation would stand for
+another IRI, the result is a typed error.
+
 ## Scope
 
 This crate validates and formats namespace values. It does not provide:

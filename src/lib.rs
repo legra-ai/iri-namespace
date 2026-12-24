@@ -13,6 +13,7 @@ mod prefix_label;
 mod prefix_map;
 mod prefixed;
 mod qname_split;
+mod rdf_toolkit;
 mod scan;
 mod standard_prefix;
 mod syntax;
@@ -34,6 +35,7 @@ pub use prefix_map::{
 };
 pub use prefixed::PrefixedNamespace;
 pub use qname_split::QNameSplit;
+pub use rdf_toolkit::{RdfToolkitName, RdfToolkitNameError, RdfToolkitPrefixes};
 pub use scan::{NameProduction, NameScan};
 pub use standard_prefix::StandardPrefix;
 pub use syntax::{CurieSyntax, PrefixSyntax};
