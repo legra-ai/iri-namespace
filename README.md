@@ -244,6 +244,10 @@ apart. The order in which namespaces are presented makes no difference. The
 exact rules are frozen, because they decide the bytes of a canonical form; the
 documentation of `PrefixRules` is the one place that states them.
 
+**One namespace at a time.** A writer that streams cannot wait until it knows all
+namespaces. `PrefixNamer` gives each one the first label of the same steps that
+is still free, so there the order does matter.
+
 **What is reported.** `PrefixResolution::findings` lists prefixes that two
 namespaces claim, and namespaces that are almost equal to a known one: `http`
 or `https`, `#` or `/` at the end or neither, `www.` or not, letter case of the
