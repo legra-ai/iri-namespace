@@ -38,7 +38,7 @@ pub use namespaces_table::{
     NamespacesEditError, NamespacesError, NamespacesErrorKind, NamespacesTable,
 };
 pub use prefix::Prefix;
-pub use prefix_generation::{NamespaceDifference, NamespaceDifferences, PrefixRules};
+pub use prefix_generation::{NamespaceDifference, NamespaceDifferences, PrefixNamer, PrefixRules};
 pub use prefix_label::{PrefixLabel, PrefixLabelError};
 pub use prefix_map::{
     Abbreviation, AbbreviationPolicy, BaseIri, Declaration, ExpansionError, FullIriReason,

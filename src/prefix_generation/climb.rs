@@ -109,6 +109,11 @@ impl LabelAssigner {
         }
     }
 
+    /// Nobody gets `label` from now on.
+    pub(crate) fn take(&mut self, label: &str) {
+        self.taken.insert(label.to_lowercase());
+    }
+
     /// Give each of `climbers`, whose namespaces are distinct, a label. The
     /// labels count as taken in a later call.
     pub(crate) fn assign<'a>(

@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use iri_namespace::{
-    AbbreviationPolicy, IriSplit, NameSyntax, PrefixBinding, PrefixLabel, PrefixOrigin,
-    PrefixResolution, PrefixResolver, PrefixSource, TableDistance,
+    AbbreviationPolicy, IriSplit, NameSyntax, PrefixBinding, PrefixLabel, PrefixNamer,
+    PrefixOrigin, PrefixResolution, PrefixResolver, PrefixSource, TableDistance,
 };
 use iri_rfc3987::Iri;
 use proptest::prelude::*;
@@ -197,4 +197,39 @@ fn twenty_thousand_clashing_namespaces_are_resolved() {
         .collect();
     assert_eq!(labels.len(), 20_000);
     assert!(labels.contains("acme-v7-a-b-c-d-e-f-g-h"));
+}
+
+proptest! {
+    /// Labels given one at a time are as legal and as different as those of a
+    /// whole set, and nobody gets a reserved one.
+    #[test]
+    fn a_namer_gives_every_namespace_a_label_of_its_own(
+        namespaces in proptest::collection::btree_set(namespace(), 1..40),
+        declared in declared(),
+    ) {
+        let mut namer = PrefixNamer::new(["w3"]);
+        let mut taken = BTreeSet::from(["w3".to_owned()]);
+        for (_, prefix, _) in &declared {
+            namer.reserve(prefix);
+            taken.insert(prefix.to_lowercase());
+        }
+        for namespace in &namespaces {
+            let label = namer.name(&iri(namespace));
+            prop_assert!(taken.insert(label.as_str().to_lowercase()), "{label} twice");
+            for syntax in [NameSyntax::Turtle, NameSyntax::RdfXml] {
+                prop_assert!(syntax.accepts_prefix(&label), "{label} in {syntax:?}");
+            }
+        }
+    }
+
+    /// The only namespace gets the label that a resolver gives it.
+    #[test]
+    fn a_namer_and_a_resolver_name_a_lone_namespace_alike(namespace in namespace()) {
+        let mut resolver = PrefixResolver::new();
+        resolver.require(&iri(&namespace));
+        let resolved = resolver.resolve();
+        let expected = resolved.prefixes()[0].binding().label().as_str().to_owned();
+        let named = PrefixNamer::new([]).name(&iri(&namespace));
+        prop_assert_eq!(named.as_str(), expected);
+    }
 }
