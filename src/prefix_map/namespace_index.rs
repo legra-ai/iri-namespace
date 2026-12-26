@@ -54,6 +54,15 @@ impl NamespaceIndex {
             .partition_point(|&other| namespaces.bytes(other) <= key)
     }
 
+    /// Whether an indexed namespace is longer than `namespace` and starts with
+    /// it. The first one that sorts after it then does.
+    pub(super) fn extends(&self, namespaces: Namespaces<'_>, namespace: &str) -> bool {
+        let namespace = namespace.as_bytes();
+        self.sorted
+            .get(self.successor(namespaces, namespace))
+            .is_some_and(|&next| namespaces.bytes(next).starts_with(namespace))
+    }
+
     /// The deepest namespace that is a prefix of `iri` and no longer than
     /// `limit` bytes, with its bindings in declaration order.
     pub(super) fn deepest(

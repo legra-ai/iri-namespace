@@ -154,6 +154,15 @@ shorter matches by searching again for the common prefix
 relative IRIs), or `Full` with a typed `FullIriReason`. The map does no I/O
 and holds no global state, so streaming readers and writers each own one.
 
+## Many IRIs in one document
+
+`Abbreviator` is for the writer of a document. It owns a `PrefixMap` and gives the
+results of `PrefixMap::abbreviate_str`, but remembers the last few namespaces and full
+IRIs, so that most names need no search. What it holds has a fixed limit: four
+namespaces and four IRIs. `append_name` puts a name right into the text of the writer.
+A writer that declares prefixes as it goes, has a limit for them, or makes them up
+decides with a `PrefixAdmission` which ones it uses.
+
 ## Names as rdf-toolkit writes them
 
 `RdfToolkitPrefixes` abbreviates IRIs as [rdf-toolkit](https://github.com/edmcouncil/rdf-toolkit)

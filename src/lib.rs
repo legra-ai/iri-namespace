@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![deny(missing_docs)]
 
+mod abbreviator;
 mod ascii_class;
 mod built_in_prefixes;
 mod chars;
@@ -26,6 +27,9 @@ mod syntax;
 #[cfg(test)]
 mod tests;
 
+pub use abbreviator::{
+    Abbreviator, IriForm, IriPlace, PrefixAdmission, PrefixCandidate, PrefixedName,
+};
 pub use built_in_prefixes::BuiltInPrefixes;
 pub use chars::CharClass;
 pub use error::NamespaceError;

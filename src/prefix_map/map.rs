@@ -190,6 +190,13 @@ impl PrefixMap {
         self.get(label)
     }
 
+    /// Whether a declared namespace is longer than `namespace` and starts with
+    /// it, and so takes some of its IRIs.
+    pub(crate) fn extends(&self, namespace: &str) -> bool {
+        self.namespaces
+            .extends(Namespaces(&self.entries), namespace)
+    }
+
     /// Bindings in declaration order.
     pub fn iter(&self) -> impl Iterator<Item = &PrefixBinding> {
         self.entries.iter()
