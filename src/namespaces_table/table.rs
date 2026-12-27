@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use iri_rfc3987::Iri;
 
+use super::context::LocalContext;
 use super::error::{NamespacesEditError, NamespacesError, NamespacesErrorKind};
 use super::line::Line;
 use crate::prefix_label::PrefixLabel;
@@ -19,6 +20,7 @@ use crate::prefix_map::PrefixBinding;
 /// | `acme https://data.acme.org/ns/` | a prefix and its namespace, separated by spaces or tabs |
 /// | `# text` | a comment; the `#` is the first character of the line |
 /// | `!vendor/**` | a path-exclusion pattern, kept as text; matching it is the tool's job |
+/// | `@context https://www.w3.org/ns/credentials/v2 contexts/v2.jsonld` | a JSON-LD context and the file with a local copy of it; the file is the rest of the line |
 /// | *(only spaces and tabs)* | ignored |
 ///
 /// Reading (`str::parse`) and writing (`to_string`) work on text and do no
@@ -26,8 +28,8 @@ use crate::prefix_map::PrefixBinding;
 /// read, comments, spacing and line endings included.
 ///
 /// Lines end in `\n` or `\r\n`. The empty prefix cannot be written. Two
-/// lines that give one prefix to different namespaces are an error that names
-/// both lines; a line may be repeated, and a namespace may have several
+/// lines that give one prefix to different namespaces, or one context to
+/// different files, are an error that names both lines; a line may be repeated, and a namespace may have several
 /// prefixes.
 ///
 /// ```
@@ -58,6 +60,11 @@ impl NamespacesTable {
     /// The path-exclusion patterns, in line order, without their `!`.
     pub fn exclusions(&self) -> impl Iterator<Item = &str> {
         self.lines.iter().filter_map(Line::exclusion)
+    }
+
+    /// The JSON-LD contexts that have a local copy, in line order.
+    pub fn contexts(&self) -> impl Iterator<Item = &LocalContext> {
+        self.lines.iter().filter_map(Line::context)
     }
 
     /// Add a line for `label` at the end. It gets the line ending of the
@@ -120,6 +127,29 @@ impl NamespacesTable {
         Ok(())
     }
 
+    /// Every context has one file.
+    fn check_contexts(&self) -> Result<(), NamespacesError> {
+        // bounded: one reference per line of the text.
+        let mut first: BTreeMap<&str, (NonZeroUsize, &LocalContext)> = BTreeMap::new();
+        for (at, line) in self.lines.iter().enumerate() {
+            let Some(context) = line.context() else {
+                continue;
+            };
+            let number = NonZeroUsize::MIN.saturating_add(at);
+            let iri = context.iri().as_str();
+            let (first_line, earlier) = *first.entry(iri).or_insert((number, context));
+            if earlier != context {
+                let kind = NamespacesErrorKind::ConflictingContext {
+                    context: Box::new(context.clone()),
+                    first_line,
+                    first_file: earlier.file().to_owned(),
+                };
+                return Err(NamespacesError::new(number, kind));
+            }
+        }
+        Ok(())
+    }
+
     /// Take out every line for `label`, and tell whether there was one.
     pub fn remove(&mut self, label: &str) -> bool {
         let before = self.lines.len();
@@ -144,6 +174,7 @@ impl FromStr for NamespacesTable {
         }
         let table = Self { lines };
         table.check_conflicts()?;
+        table.check_contexts()?;
         Ok(table)
     }
 }

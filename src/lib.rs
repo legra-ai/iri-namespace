@@ -39,7 +39,7 @@ pub use local_name::{EscapedLocalName, IriSuffix, LocalGrammar, LocalNameError};
 pub use name_syntax::{CandidateSelection, NameSyntax};
 pub use namespace::Namespace;
 pub use namespaces_table::{
-    NamespacesEditError, NamespacesError, NamespacesErrorKind, NamespacesTable,
+    LocalContext, NamespacesEditError, NamespacesError, NamespacesErrorKind, NamespacesTable,
 };
 pub use prefix::Prefix;
 pub use prefix_generation::{NamespaceDifference, NamespaceDifferences, PrefixNamer, PrefixRules};

@@ -2,6 +2,7 @@
 
 use iri_rfc3987::{Iri, IriRef};
 
+use super::context::LocalContext;
 use super::error::NamespacesErrorKind;
 use crate::prefix_label::PrefixLabel;
 use crate::prefix_map::PrefixBinding;
@@ -13,6 +14,8 @@ pub(super) enum Content {
     Remark,
     /// A path-exclusion pattern: the line without its `!`.
     Exclusion,
+    /// A JSON-LD context and its local copy.
+    Context(LocalContext),
     /// A prefix and its namespace.
     Binding(PrefixBinding),
 }
@@ -66,6 +69,10 @@ impl Line {
         let Some(prefix) = words.next() else {
             return Ok(Content::Remark);
         };
+        if prefix == LocalContext::KEYWORD {
+            let rest = line.trim_start_matches(Self::BLANKS);
+            return LocalContext::parse(&rest[prefix.len()..]).map(Content::Context);
+        }
         let label = PrefixLabel::try_new(prefix.to_owned())
             .ok()
             .filter(PrefixLabel::is_pn_prefix)
@@ -93,14 +100,21 @@ impl Line {
     pub(super) fn binding(&self) -> Option<&PrefixBinding> {
         match &self.content {
             Content::Binding(binding) => Some(binding),
-            Content::Remark | Content::Exclusion => None,
+            _ => None,
+        }
+    }
+
+    pub(super) const fn context(&self) -> Option<&LocalContext> {
+        match &self.content {
+            Content::Context(context) => Some(context),
+            _ => None,
         }
     }
 
     pub(super) fn exclusion(&self) -> Option<&str> {
         match self.content {
             Content::Exclusion => Self::without_ending(&self.text).strip_prefix('!'),
-            Content::Remark | Content::Binding(_) => None,
+            _ => None,
         }
     }
 

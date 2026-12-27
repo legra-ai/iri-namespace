@@ -278,11 +278,14 @@ prefixes first, then by Unicode code point, so the empty prefix is first.
 **The `.namespaces` file** of a project is read and written by
 `NamespacesTable`, as text. A table that was not changed is written back byte
 for byte. A malformed line is an error with its line number, and so are two lines
-that give one prefix to different namespaces.
+that give one prefix to different namespaces, or one context to different files.
 
 ```text
 # A comment. A line is a prefix, white space and a namespace.
 acme  https://data.acme.org/ns/
+
+# A JSON-LD context, and the file with a local copy of it.
+@context https://www.w3.org/ns/credentials/v2 contexts/credentials-v2.jsonld
 
 # Paths to leave out; the tool decides what matches.
 !vendor/**

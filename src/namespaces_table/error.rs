@@ -4,6 +4,7 @@ use core::num::NonZeroUsize;
 
 use iri_rfc3987::IriParseError;
 
+use super::context::LocalContext;
 use crate::prefix_label::PrefixLabel;
 
 /// A malformed line of a `.namespaces` text.
@@ -76,6 +77,26 @@ pub enum NamespacesErrorKind {
     },
     /// Nothing follows the `!` of a path exclusion.
     EmptyExclusion,
+    /// Nothing follows `@context`.
+    MissingContext,
+    /// The word after `@context` is not an absolute IRI.
+    InvalidContext {
+        /// The word.
+        text: String,
+        /// Why it is not an IRI.
+        error: IriParseError,
+    },
+    /// A context has no file.
+    MissingContextFile,
+    /// An earlier line gives the context another file.
+    ConflictingContext {
+        /// The context on this line.
+        context: Box<LocalContext>,
+        /// The number of the earlier line, counting from 1.
+        first_line: NonZeroUsize,
+        /// The file on the earlier line.
+        first_file: String,
+    },
 }
 
 impl core::fmt::Display for NamespacesErrorKind {
@@ -98,6 +119,21 @@ impl core::fmt::Display for NamespacesErrorKind {
                 "prefix '{prefix}:' is <{namespace}> here but <{first_namespace}> on line {first_line}"
             ),
             Self::EmptyExclusion => f.write_str("'!' is not followed by a path pattern"),
+            Self::MissingContext => f.write_str("'@context' is not followed by an IRI and a file"),
+            Self::InvalidContext { text, error } => {
+                write!(f, "the context {text:?} is not an absolute IRI: {error}")
+            }
+            Self::MissingContextFile => f.write_str("the context has no file"),
+            Self::ConflictingContext {
+                context,
+                first_line,
+                first_file,
+            } => write!(
+                f,
+                "the context <{}> is in {:?} here but in {first_file:?} on line {first_line}",
+                context.iri(),
+                context.file()
+            ),
         }
     }
 }
