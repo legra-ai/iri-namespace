@@ -24,6 +24,7 @@ fn unchanged_tables_are_written_byte_for_byte() {
         "a http://a/\n",
         "a \t http://a/ \t\r\n\r\n   \n# c é\n#\n!x/** \n!\ty\nb http://b#\n\n\n",
         "  indented http://a/\n",
+        "@context  http://c/v1 \t my contexts/v1.jsonld \r\na http://a/",
     ] {
         assert_eq!(table(text).to_string(), text);
     }
@@ -41,6 +42,35 @@ fn lines_are_understood() {
 }
 
 #[test]
+fn a_context_has_a_local_copy() {
+    let text = "a http://a/\n@context http://c/v1 contexts/v 1.jsonld\t\n \
+                @context\turn:c\t../c.json\n@context  http://c/v1  contexts/v 1.jsonld";
+    let mut table = table(text);
+    let contexts: Vec<_> = table
+        .contexts()
+        .map(|it| (it.iri().as_str(), it.file()))
+        .collect();
+    let v1 = ("http://c/v1", "contexts/v 1.jsonld");
+    assert_eq!(contexts, [v1, ("urn:c", "../c.json"), v1]);
+    assert_eq!(table.bindings().count(), 1);
+    // A change of the prefixes leaves them alone.
+    assert!(table.remove("a"));
+    insert(&mut table, "n").unwrap();
+    assert_eq!(table.contexts().count(), 3);
+}
+
+#[test]
+fn one_context_in_two_files_names_both_lines() {
+    let error = "@context http://c/ a.jsonld\n\n@context http://c/ b.jsonld\n"
+        .parse::<NamespacesTable>()
+        .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "line 3: the context <http://c/> is in \"b.jsonld\" here but in \"a.jsonld\" on line 1"
+    );
+}
+
+#[test]
 fn malformed_lines_are_reported_with_their_number() {
     let kind = |line: &str| {
         let error = format!("# one\n\n{line}\nok http://ok/")
@@ -51,9 +81,17 @@ fn malformed_lines_are_reported_with_their_number() {
     };
     assert_eq!(kind("shop"), NamespacesErrorKind::MissingNamespace);
     assert_eq!(kind("!  "), NamespacesErrorKind::EmptyExclusion);
+    assert_eq!(kind("@context "), NamespacesErrorKind::MissingContext);
+    for line in ["@context http://c/", "@context http://c/  "] {
+        assert_eq!(kind(line), NamespacesErrorKind::MissingContextFile);
+    }
+    assert!(matches!(
+        kind("@context c.jsonld http://c/"),
+        NamespacesErrorKind::InvalidContext { text, .. } if text == "c.jsonld"
+    ));
     let trailing = NamespacesErrorKind::TrailingText { text: "#".into() };
     assert_eq!(kind("a http://a/ # note"), trailing);
-    for prefix in ["a:", ":", "1a", "_a", "a.", "<a>"] {
+    for prefix in ["a:", ":", "1a", "_a", "a.", "<a>", "@contexts", "@base"] {
         let expected = NamespacesErrorKind::InvalidPrefix {
             text: prefix.into(),
         };
