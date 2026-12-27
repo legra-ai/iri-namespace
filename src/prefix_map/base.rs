@@ -8,7 +8,8 @@ use iri_rfc3987::Iri;
 /// to the original IRI under RFC 3986 §5.2:
 /// - `#fragment` when the IRI is the base document plus a fragment;
 /// - a path suffix below the base's last `/`, when its first segment has
-///   no `:` and no segment is `.` or `..`.
+///   no `:` and neither it nor the path of the base up to there has a dot
+///   segment, as `.` and `..` or percent-encoded: resolution removes those.
 #[derive(Debug, Clone)]
 pub struct BaseIri {
     iri: Iri<String>,
@@ -70,10 +71,27 @@ impl BaseIri {
         let path_end = rest.find(['?', '#']).unwrap_or(rest.len());
         let mut segments = rest[..path_end].split('/');
         let first_has_colon = segments.clone().next().is_some_and(|s| s.contains(':'));
-        !first_has_colon && !segments.any(|s| s == "." || s == "..")
+        !first_has_colon && !segments.any(Self::is_dot_segment)
+    }
+
+    /// Whether resolution takes `segment` as `.` or `..`.
+    fn is_dot_segment(segment: &str) -> bool {
+        let mut rest = segment;
+        let mut dots = 0;
+        while let Some(after) = rest
+            .strip_prefix('.')
+            .or_else(|| rest.strip_prefix("%2E"))
+            .or_else(|| rest.strip_prefix("%2e"))
+        {
+            rest = after;
+            dots += 1;
+        }
+        rest.is_empty() && matches!(dots, 1 | 2)
     }
 
     /// Byte offset just after the last `/` of the path (before any query).
+    /// `None` if nothing below it has a relative reference that resolves
+    /// back.
     fn directory_end(document: &str) -> Option<usize> {
         let after_scheme = document.find(':')? + 1;
         let hier = &document[after_scheme..];
@@ -85,8 +103,10 @@ impl BaseIri {
         let path_end = document[path_start..]
             .find('?')
             .map_or(document.len(), |q| path_start + q);
-        document[path_start..path_end]
-            .rfind('/')
-            .map(|slash| path_start + slash + 1)
+        let path = &document[path_start..path_end];
+        let directory = &path[..=path.rfind('/')?];
+        // Nothing but a fragment resolves against a base such as `urn:a/b`.
+        (directory.starts_with('/') && !directory.split('/').any(Self::is_dot_segment))
+            .then_some(path_start + directory.len())
     }
 }
