@@ -10,7 +10,8 @@ use crate::prefix_label::PrefixLabel;
 pub enum PrefixFinding {
     /// Two namespaces are declared with one prefix. The stronger
     /// [`PrefixSource`] keeps it; within one source, the namespace that is
-    /// first in code-point order.
+    /// first in code-point order. A weaker source than the one whose prefix
+    /// the namespace keeps is not reported.
     PrefixConflict {
         /// The prefix both want.
         prefix: PrefixLabel<String>,

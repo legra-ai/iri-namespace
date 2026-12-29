@@ -162,6 +162,56 @@ fn a_prefix_of_a_nearer_source_is_passed_over_in_a_farther_one() {
     );
 }
 
+/// As BFO does: it has `dc` for the terms, and its own prefix for the older
+/// elements, which the built-in table calls `dc`.
+#[test]
+fn a_namespace_that_keeps_a_prefix_is_not_reported_for_a_weaker_source() {
+    let (terms, elements) = (
+        "http://purl.org/dc/terms/",
+        "http://purl.org/dc/elements/1.1/",
+    );
+    let declared = [
+        (PrefixSource::Document, "dc", terms),
+        (PrefixSource::Document, "dc11", elements),
+        (PrefixSource::BuiltIn, "dc", elements),
+    ];
+    let resolution = resolve(&declared, &[terms, elements]);
+    assert_eq!(labels(&resolution), [("dc", terms), ("dc11", elements)]);
+    assert_eq!(resolution.findings(), []);
+    // The document has no prefix for the elements, so the table counts.
+    let resolution = resolve(&[declared[0], declared[2]], &[terms, elements]);
+    assert_eq!(resolution.findings().len(), 1);
+}
+
+#[test]
+fn a_prefix_that_a_stronger_source_takes_away_is_reported() {
+    let (ours, theirs) = ("http://a.example/x#", "http://b.example/y#");
+    let kept = (PrefixSource::Document, "ex", ours);
+    let lost = (NEAREST, "ex", theirs);
+    // Also if the namespace keeps the prefix of a weaker source, or another
+    // one of the same source, whatever that is called.
+    for held in [
+        None,
+        Some((PARENT, "why", theirs)),
+        Some((NEAREST, "a", theirs)),
+        Some((NEAREST, "why", theirs)),
+    ] {
+        let declared: Vec<_> = [kept, lost].into_iter().chain(held).collect();
+        let resolution = resolve(&declared, &[ours, theirs]);
+        assert_eq!(
+            resolution.findings(),
+            [PrefixFinding::PrefixConflict {
+                prefix: label("ex"),
+                kept_by: ours.to_owned(),
+                kept_source: PrefixSource::Document,
+                namespace: theirs.to_owned(),
+                source: NEAREST,
+                assigned: label(held.map_or("y", |(_, prefix, _)| prefix)),
+            }]
+        );
+    }
+}
+
 #[test]
 fn the_project_can_come_before_the_document() {
     let project_first = |declared: &[Declared<'_>], required: &[&str]| {
