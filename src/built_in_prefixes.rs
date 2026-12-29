@@ -11,17 +11,21 @@ use crate::prefix_map::PrefixBinding;
 /// These are the vocabulary prefixes of the
 /// [initial context of RDFa Core](https://www.w3.org/2011/rdfa-context/rdfa-1.1),
 /// one prefix for each namespace, and those of SHACL, `GeoSPARQL`, the Asset
-/// Description Metadata Schema, `VANN` and `DOAP`. Two choices: `dcterms` and
-/// not `dc` for the DCMI terms, and `dc` for the older DCMI elements.
+/// Description Metadata Schema, `VANN`, `DOAP` and `oboInOwl`, the annotations
+/// of the OBO ontologies. Two choices: `dcterms` and not `dc` for the DCMI
+/// terms, and `dc` for the older DCMI elements. A prefix is written as its
+/// community writes it, with its capitals.
 ///
-/// **This table is frozen**, as [`PrefixRules`](crate::PrefixRules) is: a
-/// changed entry changes documents that already exist.
+/// **The entries of this table are frozen**, as [`PrefixRules`](crate::PrefixRules)
+/// is: a changed or removed entry changes documents that already exist. A new
+/// entry is rare. It changes only the prefix of a document that uses the
+/// namespace, declares no prefix for it, and has none from its project.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BuiltInPrefixes;
 
 impl BuiltInPrefixes {
     /// Every prefix with its namespace, in the order of the prefixes.
-    pub const ALL: [(&'static str, &'static str); 41] = [
+    pub const ALL: [(&'static str, &'static str); 42] = [
         ("adms", "http://www.w3.org/ns/adms#"),
         ("as", "https://www.w3.org/ns/activitystreams#"),
         ("cc", "http://creativecommons.org/ns#"),
@@ -41,6 +45,7 @@ impl BuiltInPrefixes {
         ("ldp", "http://www.w3.org/ns/ldp#"),
         ("ma", "http://www.w3.org/ns/ma-ont#"),
         ("oa", "http://www.w3.org/ns/oa#"),
+        ("oboInOwl", "http://www.geneontology.org/formats/oboInOwl#"),
         ("odrl", "http://www.w3.org/ns/odrl/2/"),
         ("og", "http://ogp.me/ns#"),
         ("org", "http://www.w3.org/ns/org#"),
@@ -83,8 +88,11 @@ impl BuiltInPrefixes {
 mod tests {
     use std::collections::BTreeSet;
 
+    use iri_rfc3987::Iri;
+
     use super::BuiltInPrefixes;
     use crate::name_syntax::NameSyntax;
+    use crate::{PrefixOrigin, PrefixResolver, PrefixSource};
 
     #[test]
     fn the_table_is_sorted_and_has_each_prefix_and_namespace_once() {
@@ -95,5 +103,23 @@ mod tests {
             assert!(binding.is_usable_in(NameSyntax::Turtle));
             assert!(binding.is_usable_in(NameSyntax::RdfXml));
         }
+    }
+
+    /// The rules for a new prefix would make `obo-in-owl` of it.
+    #[test]
+    fn a_prefix_keeps_the_capitals_of_its_community() {
+        let term = "http://www.geneontology.org/formats/oboInOwl#hasDbXref";
+        let mut resolver = PrefixResolver::new();
+        resolver.declare_all(PrefixSource::BuiltIn, BuiltInPrefixes::bindings());
+        resolver.require_for(&Iri::parse(term).unwrap()).unwrap();
+        let resolution = resolver.resolve();
+        let [prefix] = resolution.prefixes() else {
+            panic!("{resolution:?}");
+        };
+        assert_eq!(prefix.binding().label().as_str(), "oboInOwl");
+        assert_eq!(
+            prefix.origin(),
+            PrefixOrigin::Declared(PrefixSource::BuiltIn)
+        );
     }
 }
