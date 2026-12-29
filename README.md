@@ -260,7 +260,9 @@ is still free, so there the order does matter.
 **What is reported.** `PrefixResolution::findings` lists prefixes that two
 namespaces claim, and namespaces that are almost equal to a known one: `http`
 or `https`, `#` or `/` at the end or neither, `www.` or not, letter case of the
-host. The IRI is never changed. A generated prefix shows the difference:
+host. A namespace that keeps a declared prefix is not reported because a weaker
+source, such as the built-in table, has another one for it. The IRI is never
+changed. A generated prefix shows the difference:
 `https://www.w3.org/2004/02/skos/core#` becomes `skos-https` when the `http`
 one is known as `skos`.
 

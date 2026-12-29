@@ -101,12 +101,19 @@ impl<'a> DeclaredPrefixes<'a> {
     }
 
     /// The declarations of `namespace` whose prefix another namespace keeps,
-    /// each with the declaration that keeps it.
+    /// each with the declaration that keeps it. If `namespace` keeps a prefix
+    /// of some source, what weaker sources call it never mattered, so those
+    /// are left out.
     pub(super) fn lost_by(
         &self,
         namespace: &'a str,
     ) -> impl Iterator<Item = (&'a SourcedBinding, &'a SourcedBinding)> {
-        self.declarations_of(namespace)
+        let declarations = self.declarations_of(namespace);
+        let end = self
+            .held_by(namespace)
+            .and_then(|held| declarations.iter().rposition(|it| it.source == held.source))
+            .map_or(declarations.len(), |last| last + 1);
+        declarations[..end]
             .iter()
             .map(|&lost| (lost, self.keepers[lost.label()]))
             .filter(move |(_, keeper)| keeper.namespace() != namespace)
