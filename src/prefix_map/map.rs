@@ -143,8 +143,10 @@ impl PrefixMap {
                 attempted: binding.namespace().as_str().to_owned(),
             });
         }
+        self.namespaces.remove(Namespaces(&self.entries), index);
+        let slot = &mut self.entries[index as usize];
         let previous = core::mem::replace(slot, binding).namespace().clone();
-        self.namespaces = NamespaceIndex::rebuild(&self.entries);
+        self.namespaces.insert(Namespaces(&self.entries), index);
         Ok(Declaration::Replaced { previous })
     }
 
