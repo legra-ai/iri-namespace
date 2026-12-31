@@ -19,6 +19,8 @@ pub(super) struct Namespaces<'a>(pub(super) &'a [PrefixBinding]);
 
 impl<'a> Namespaces<'a> {
     fn bytes(self, binding: BindingIndex) -> &'a [u8] {
+        #[cfg(test)]
+        tests::LOOKUPS.set(tests::LOOKUPS.get() + 1);
         self.0[binding as usize].namespace().as_str().as_bytes()
     }
 }
@@ -41,11 +43,24 @@ impl NamespaceIndex {
         Self { sorted }
     }
 
-    /// Index `binding`, which follows every indexed binding in declaration
-    /// order.
+    /// Index `binding`, which is not indexed.
     pub(super) fn insert(&mut self, namespaces: Namespaces<'_>, binding: BindingIndex) {
-        let at = self.successor(namespaces, namespaces.bytes(binding));
+        let at = self.place(namespaces, binding);
         self.sorted.insert(at, binding);
+    }
+
+    /// Forget `binding`, which is indexed and still has the same namespace.
+    pub(super) fn remove(&mut self, namespaces: Namespaces<'_>, binding: BindingIndex) {
+        let at = self.place(namespaces, binding);
+        let removed = self.sorted.remove(at);
+        debug_assert_eq!(removed, binding, "the index is sorted");
+    }
+
+    /// The slot of `binding`, or where it belongs.
+    fn place(&self, namespaces: Namespaces<'_>, binding: BindingIndex) -> usize {
+        let key = (namespaces.bytes(binding), binding);
+        self.sorted
+            .partition_point(|&other| (namespaces.bytes(other), other) < key)
     }
 
     /// The first slot whose namespace sorts after `key`.
@@ -92,3 +107,6 @@ impl NamespaceIndex {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
